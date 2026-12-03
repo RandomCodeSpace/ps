@@ -61,6 +61,7 @@ import {
   type TaskStatus,
 } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
+import { OllamaTest } from './ollama-test';
 import { WorkspaceUpdate } from './workspace-update';
 
 const statusNames = { pending: 'Pending', completed: 'Completed' };
@@ -144,7 +145,10 @@ function errorMessage(error: unknown) {
 function WorkspaceHeader({
   displayName,
   signOutPath,
-}: Pick<WorkspaceProps, 'displayName' | 'signOutPath'>) {
+  onOllamaOpenChange,
+}: Pick<WorkspaceProps, 'displayName' | 'signOutPath'> & {
+  onOllamaOpenChange: (open: boolean) => void;
+}) {
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
@@ -180,16 +184,16 @@ function WorkspaceHeader({
 
   return (
     <header className="workspace-header border-b bg-card">
-      <div className="workspace-width flex h-14 items-center justify-between gap-3 sm:h-16">
+      <div className="workspace-width flex h-14 items-center justify-between gap-2 sm:h-16 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
             <ListChecksIcon aria-hidden="true" className="size-5" />
           </span>
-          <span className="truncate text-sm font-semibold tracking-tight sm:text-base">
+          <span className="text-sm leading-tight font-semibold tracking-tight sm:truncate sm:text-base">
             Task Workspace
           </span>
         </div>
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-3">
           <Button
             type="button"
             size="icon-lg"
@@ -211,6 +215,7 @@ function WorkspaceHeader({
                 className="hidden h-6 w-px bg-border sm:block"
                 aria-hidden="true"
               />
+              <OllamaTest onOpenChange={onOllamaOpenChange} />
               <span
                 className="hidden max-w-48 truncate text-sm font-medium md:block"
                 title={displayName}
@@ -243,7 +248,7 @@ function TaskSummary({ counts }: { counts?: TaskCounts }) {
       {summaries.map(({ key, label, icon: Icon, color }) => (
         <div
           key={key}
-          className="flex min-w-0 rounded-xl border bg-card p-2.5 shadow-xs sm:items-center sm:gap-4 sm:p-5"
+          className="workspace-panel flex min-w-0 rounded-xl border bg-card p-2.5 shadow-xs sm:items-center sm:gap-4 sm:p-5"
         >
           <span
             className={cn(
@@ -280,18 +285,25 @@ function TaskSummary({ counts }: { counts?: TaskCounts }) {
 type Editor = { task: Task | null };
 
 export function TaskWorkspace(props: WorkspaceProps) {
+  const [ollamaOpen, setOllamaOpen] = useState(false);
+
   return (
     <div className="workspace-shell">
       <WorkspaceHeader
         displayName={props.displayName}
         signOutPath={props.signOutPath}
+        onOllamaOpenChange={setOllamaOpen}
       />
       {props.displayName ? (
-        <TaskDashboard signInPath={props.signInPath} version={props.version} />
+        <TaskDashboard
+          signInPath={props.signInPath}
+          version={props.version}
+          ollamaOpen={ollamaOpen}
+        />
       ) : (
         <main className="workspace-scroll workspace-width workspace-bottom pt-12 sm:pt-20">
           <WorkspaceUpdate version={props.version} />
-          <div className="mx-auto w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-xs sm:p-8">
+          <div className="workspace-panel mx-auto w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-xs sm:p-8">
             <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-brand-tint text-brand-ink">
               <ListChecksIcon aria-hidden="true" className="size-6" />
             </span>
@@ -318,7 +330,8 @@ export function TaskWorkspace(props: WorkspaceProps) {
 function TaskDashboard({
   signInPath,
   version,
-}: Pick<WorkspaceProps, 'signInPath' | 'version'>) {
+  ollamaOpen,
+}: Pick<WorkspaceProps, 'signInPath' | 'version'> & { ollamaOpen: boolean }) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<TaskStatus | ''>('');
@@ -339,7 +352,7 @@ function TaskDashboard({
   const addButton = useRef<HTMLButtonElement>(null);
   const lastTrigger = useRef<HTMLElement | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
-  const dialogOpen = editor !== null || deleting !== null;
+  const dialogOpen = editor !== null || deleting !== null || ollamaOpen;
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -496,7 +509,7 @@ function TaskDashboard({
   const taskList = (
     <main
       aria-labelledby="workspace-heading"
-      className="workspace-scroll workspace-width flex min-w-0 flex-col gap-4 pt-5 pb-6 sm:gap-6 sm:pt-8"
+      className="workspace-scroll workspace-width flex min-w-0 scroll-pb-6 flex-col gap-4 pt-5 pb-6 sm:gap-6 sm:pt-8"
       tabIndex={0}
     >
       <h1
@@ -510,7 +523,7 @@ function TaskDashboard({
 
       <section
         aria-labelledby="task-list-heading"
-        className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
+        className="workspace-panel min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
       >
         <div className="space-y-3 p-3.5 sm:p-5">
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
@@ -792,11 +805,11 @@ function TaskDashboard({
     <>
       <WorkspaceUpdate version={version} blocked={dialogOpen || mutating} />
       {taskList}
-      <footer className="workspace-width workspace-bottom flex justify-end border-t bg-card pt-3">
+      <footer className="workspace-footer workspace-width workspace-bottom flex justify-center border-t bg-card pt-3 sm:justify-end">
         <Button
           ref={addButton}
           type="button"
-          className="h-12 w-full px-5 sm:w-auto"
+          className="workspace-create-button h-13 w-full max-w-72 rounded-full px-5 sm:h-12 sm:w-auto sm:max-w-none sm:rounded-lg"
           onClick={(event) => openEditor(event, null)}
           disabled={loadError?.unauthorized}
           aria-disabled={mutating || undefined}

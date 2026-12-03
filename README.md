@@ -27,7 +27,13 @@ Open the loopback URL from the dev server. The official Sites Vite plugin simula
 
 ## Environment and migrations
 
-No application environment variables or custom auth secrets are required. `.openai/hosting.json` tracks the Sites project ID and D1 binding name. Site settings hold any future hosted secrets. To change the schema, edit `db/schema.ts`, run `pnpm db:generate`, and commit the generated SQL and Drizzle metadata. Apply the migration locally before publishing. Sites applies pending production migrations during deployment. Keep the same Site ID and binding to use the existing database on redeployment.
+Task management needs no application environment variables or custom auth secrets. `.openai/hosting.json` tracks the Sites project ID and D1 binding name. To change the schema, edit `db/schema.ts`, run `pnpm db:generate`, and commit the generated SQL and Drizzle metadata. Apply the migration locally before publishing. Sites applies pending production migrations during deployment. Keep the same Site ID and binding to use the existing database on redeployment.
+
+## Test Ollama Cloud
+
+Save `OLLAMA_API_KEY` as a secret in the Site’s environment settings, then deploy to apply the new environment revision. For local development, use an ignored `.dev.vars` file. Never commit the key.
+
+Sign in and open **Test Ollama** in the workspace header. One run checks Clef’s decision API and DeepSeek V4.1 Flash 1017’s chat API using fixed sample inputs. The results are independent and use your Ollama allowance. The check sends no task text and makes no database changes. [Ollama authentication](https://docs.ollama.com/api/authentication)
 
 ## Changes and releases
 

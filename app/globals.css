@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans, system-ui), system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -59,29 +59,31 @@
   --amber-ink: #795219;
   --rose-tint: #fae9ec;
   --rose-ink: #9d3049;
+  --standalone-status-bar: #2b2048;
 }
 
 :root.dark {
   color-scheme: dark;
-  --background: #161520;
-  --foreground: #f0edf7;
-  --card: #201e2c;
-  --primary: #b49bfc;
-  --primary-foreground: #211537;
-  --muted: #292637;
-  --muted-foreground: #b5adc5;
-  --border: #383347;
-  --input: #48425a;
-  --ring: #b29afa;
-  --destructive: #ffa1b8;
-  --brand-tint: #352952;
-  --brand-ink: #ccb9ff;
-  --success-tint: #223a32;
-  --success-ink: #a9e5c5;
-  --amber-tint: #3c3023;
-  --amber-ink: #f1ca88;
-  --rose-tint: #442937;
-  --rose-ink: #ffafc0;
+  --background: #0e181f;
+  --foreground: #ebf3f5;
+  --card: #17272f;
+  --primary: #d6e7ea;
+  --primary-foreground: #102129;
+  --muted: #21343d;
+  --muted-foreground: #b0c3cb;
+  --border: #344a54;
+  --input: #405964;
+  --ring: #99c4d1;
+  --destructive: #ffa4b4;
+  --brand-tint: #29464e;
+  --brand-ink: #bde3e9;
+  --success-tint: #203b35;
+  --success-ink: #a7dfca;
+  --amber-tint: #3e352b;
+  --amber-ink: #edc58f;
+  --rose-tint: #432d38;
+  --rose-ink: #ffb5c3;
+  --standalone-status-bar: #14252e;
 }
 
 @layer base {
@@ -116,6 +118,38 @@ body {
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   height: 100dvh;
+  background-color: var(--background);
+}
+
+.dark .workspace-shell {
+  background-image: radial-gradient(
+    ellipse min(56rem, 118vw) 24rem at 50% -1rem,
+    #36515e,
+    #1c303c 49%,
+    transparent 88%
+  );
+}
+
+.dark .workspace-panel {
+  background:
+    linear-gradient(150deg, rgb(184 222 231 / 10%), transparent 70%),
+    rgb(21 35 44 / 88%);
+  box-shadow:
+    inset 0 1px rgb(215 240 243 / 9%),
+    0 12px 32px -24px rgb(0 0 0 / 70%);
+}
+
+.dark .workspace-create-button {
+  background-color: var(--primary);
+  background-image: linear-gradient(176deg, #f3fafb, #d4e5e9 57%, #aec6ce);
+  border-color: #e6f1f3;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 85%),
+    0 2px 7px rgb(3 12 18 / 44%);
+}
+
+.dark .workspace-create-button:hover {
+  filter: brightness(1.06);
 }
 
 .workspace-header {
@@ -126,9 +160,22 @@ body {
   .workspace-header {
     /* The translucent iOS status bar has light system labels. */
     background-image: linear-gradient(
-      #2b2048 env(safe-area-inset-top),
+      var(--standalone-status-bar) env(safe-area-inset-top),
       transparent env(safe-area-inset-top)
     );
+  }
+}
+
+@media (display-mode: standalone) and (pointer: coarse) {
+  html {
+    background-color: var(--card);
+  }
+
+  .workspace-shell {
+    /* Anchor standalone chrome to the screen edges, including the home-indicator area. */
+    position: fixed;
+    inset: 0;
+    height: auto;
   }
 }
 
@@ -181,6 +228,17 @@ body {
 @media (min-width: 40rem) {
   .workspace-width {
     --workspace-gutter: 2rem;
+  }
+}
+
+@media (display-mode: standalone) and (pointer: coarse) and (max-height: 32rem) {
+  .workspace-footer {
+    justify-content: center;
+  }
+
+  .workspace-create-button {
+    width: min(100%, 18rem);
+    border-radius: 9999px;
   }
 }
 
