@@ -59,7 +59,6 @@
   --amber-ink: #795219;
   --rose-tint: #fae9ec;
   --rose-ink: #9d3049;
-  --standalone-status-bar: #2b2048;
   --workspace-safe-top: env(safe-area-inset-top, 0px);
   --workspace-safe-right: env(safe-area-inset-right, 0px);
   --workspace-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -87,7 +86,6 @@
   --amber-ink: #edc58f;
   --rose-tint: #432d38;
   --rose-ink: #ffb5c3;
-  --standalone-status-bar: #14252e;
 }
 
 @layer base {
@@ -161,19 +159,9 @@ body {
   padding-top: var(--workspace-safe-top);
 }
 
-@media (display-mode: standalone) {
-  .workspace-header {
-    /* The translucent iOS status bar has light system labels. */
-    background-image: linear-gradient(
-      var(--standalone-status-bar) var(--workspace-safe-top),
-      transparent var(--workspace-safe-top)
-    );
-  }
-}
-
 @media (display-mode: standalone) and (pointer: coarse) {
   html {
-    background-color: var(--card);
+    background-color: var(--background);
   }
 
   .workspace-shell {
@@ -181,6 +169,10 @@ body {
     position: fixed;
     inset: 0;
     height: auto;
+  }
+
+  .workspace-footer {
+    background-color: var(--background);
   }
 }
 
@@ -207,7 +199,11 @@ body {
 }
 
 .workspace-bottom {
-  padding-bottom: calc(0.75rem + var(--workspace-safe-bottom));
+  --workspace-bottom-inset: max(
+    0px,
+    var(--workspace-safe-bottom) - var(--workspace-reserved-bottom, 0px)
+  );
+  padding-bottom: calc(0.75rem + var(--workspace-bottom-inset));
 }
 
 .workspace-dialog {
@@ -251,6 +247,22 @@ body {
   }
 }
 
+@media (width < 23rem) {
+  .workspace-task-view {
+    gap: 0.75rem;
+    padding-block-start: 0.75rem;
+  }
+
+  .workspace-list-filters select {
+    padding-inline: 0.5rem 1.375rem;
+  }
+
+  .workspace-list-filters [data-slot='native-select-icon'] {
+    right: 0.375rem;
+    width: 0.75rem;
+  }
+}
+
 @media (pointer: coarse) and (max-height: 32rem) {
   .workspace-header > .workspace-width {
     height: 3rem;
@@ -284,8 +296,35 @@ body {
     padding: 0.625rem 0.75rem;
   }
 
+  .workspace-task-view > dl > div > span {
+    display: none;
+  }
+
+  .workspace-task-view > dl > div > div {
+    width: 100%;
+    flex-flow: row wrap;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .workspace-task-view dd {
+    font-size: 1.25rem;
+  }
+
   .workspace-task-view > section {
     grid-column: 1 / -1;
+  }
+
+  .workspace-list-toolbar {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding: 0.625rem 0.875rem;
+  }
+
+  .workspace-list-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
 }
 

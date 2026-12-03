@@ -143,7 +143,7 @@ export function OllamaTest({
             Run sample requests against Clef and DeepSeek V4.1 Flash 1017.
           </DialogDescription>
         </DialogHeader>
-        <div role="status">
+        <div aria-live="polite" aria-atomic="true">
           {state.status === 'running' && <p>Running both checks…</p>}
           {state.status === 'error' && (
             <p className="text-destructive">{state.message}</p>

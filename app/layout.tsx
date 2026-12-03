@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: 'Create, prioritize, and keep track of your tasks.',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/favicon.svg', apple: '/icon-192.png' },
-  appleWebApp: { capable: true, statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true },
 };
 
 export const viewport: Viewport = {

@@ -15,8 +15,9 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import {
-  type FormEvent,
   type MouseEvent,
+  type SubmitEvent,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -283,12 +284,55 @@ function TaskSummary({ counts }: { counts?: TaskCounts }) {
 }
 
 type Editor = { task: Task | null };
+type TaskFilters = {
+  query: string;
+  status: TaskStatus | '';
+  priority: TaskPriority | '';
+};
 
 export function TaskWorkspace(props: WorkspaceProps) {
   const [ollamaOpen, setOllamaOpen] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+
+    const syncBottomInset = () => {
+      const standalonePortrait = window.matchMedia(
+        '(display-mode: standalone) and (pointer: coarse) and (orientation: portrait)',
+      ).matches;
+      const { height, width } = window.screen;
+      const gap = height - shell.clientHeight;
+      const topInset = Number.parseFloat(
+        getComputedStyle(shell).getPropertyValue('--workspace-safe-top'),
+      );
+
+      // Some iOS Home Screen apps already reserve a system strip below the
+      // viewport whose height matches the reported top inset.
+      if (
+        standalonePortrait &&
+        Math.abs(width - shell.clientWidth) < 2 &&
+        topInset > 0 &&
+        Math.abs(gap - topInset) < 2
+      ) {
+        shell.style.setProperty('--workspace-reserved-bottom', `${gap}px`);
+      } else {
+        shell.style.removeProperty('--workspace-reserved-bottom');
+      }
+    };
+
+    syncBottomInset();
+    window.addEventListener('resize', syncBottomInset);
+    window.addEventListener('pageshow', syncBottomInset);
+    return () => {
+      window.removeEventListener('resize', syncBottomInset);
+      window.removeEventListener('pageshow', syncBottomInset);
+    };
+  }, []);
 
   return (
-    <div className="workspace-shell">
+    <div ref={shellRef} className="workspace-shell">
       <WorkspaceHeader
         displayName={props.displayName}
         signOutPath={props.signOutPath}
@@ -333,18 +377,20 @@ function TaskDashboard({
   ollamaOpen,
 }: Pick<WorkspaceProps, 'signInPath' | 'version'> & { ollamaOpen: boolean }) {
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState<TaskStatus | ''>('');
-  const [priority, setPriority] = useState<TaskPriority | ''>('');
-  const [list, setList] = useState<TaskList | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<{
-    message: string;
-    unauthorized: boolean;
-  } | null>(null);
+  const [{ filters, list, loading, loadError }, setTaskLoad] = useState<{
+    filters: TaskFilters;
+    list: TaskList | null;
+    loading: boolean;
+    loadError: { message: string; unauthorized: boolean } | null;
+  }>({
+    filters: { query: '', status: '', priority: '' },
+    list: null,
+    loading: true,
+    loadError: null,
+  });
+  const { query, status, priority } = filters;
   const [actionError, setActionError] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [refresh, setRefresh] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
   const [mutating, setMutating] = useState(false);
@@ -383,36 +429,58 @@ function TaskDashboard({
     };
   }, [dialogOpen]);
 
+  const requestTasks = useCallback((changes?: Partial<TaskFilters>) => {
+    setTaskLoad((current) => ({
+      ...current,
+      filters: { ...current.filters, ...changes },
+      loading: true,
+      loadError: null,
+    }));
+  }, []);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(search.trim()), 180);
+    const nextQuery = search.trim();
+    if (nextQuery === query) return;
+    const timer = window.setTimeout(
+      () => requestTasks({ query: nextQuery }),
+      180,
+    );
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [query, requestTasks, search]);
 
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
+    const { query, status, priority } = filters;
     if (query) params.set('q', query);
     if (status) params.set('status', status);
     if (priority) params.set('priority', priority);
-    setLoading(true);
-    setLoadError(null);
-
     request<TaskList>(`/api/tasks?${params}`, { signal: controller.signal })
       .then((data) => {
-        if (!controller.signal.aborted) setList(data);
+        if (controller.signal.aborted) return;
+        setTaskLoad((current) =>
+          current.filters === filters
+            ? { ...current, list: data, loading: false }
+            : current,
+        );
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         const unauthorized =
           error instanceof RequestError && error.status === 401;
-        setLoadError({ message: errorMessage(error), unauthorized });
-        if (unauthorized) setList(null);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        setTaskLoad((current) =>
+          current.filters === filters
+            ? {
+                ...current,
+                list: unauthorized ? null : current.list,
+                loading: false,
+                loadError: { message: errorMessage(error), unauthorized },
+              }
+            : current,
+        );
       });
     return () => controller.abort();
-  }, [query, status, priority, refresh]);
+  }, [filters]);
 
   function openEditor(event: MouseEvent<HTMLButtonElement>, task: Task | null) {
     if (mutating) return;
@@ -458,13 +526,16 @@ function TaskDashboard({
       setEditor(null);
       setDeleting(null);
       setConfirmation(message);
-      setRefresh((value) => value + 1);
+      requestTasks();
     } catch (error) {
       if (error instanceof RequestError && error.status === 401) {
-        setList(null);
+        setTaskLoad((current) => ({
+          ...current,
+          list: null,
+          loadError: { message: error.message, unauthorized: true },
+        }));
         setEditor(null);
         setDeleting(null);
-        setLoadError({ message: error.message, unauthorized: true });
         return;
       }
       if (dialog) setDialogError(errorMessage(error));
@@ -474,18 +545,18 @@ function TaskDashboard({
     }
   }
 
-  function saveTask(event: FormEvent<HTMLFormElement>) {
+  function saveTask(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editor) return;
     const form = new FormData(event.currentTarget);
-    const title = String(form.get('title') ?? '').trim();
-    if (!title) {
+    const title = form.get('title');
+    if (typeof title !== 'string' || !title.trim()) {
       setDialogError('Enter a title for your task.');
       return;
     }
 
     const input = {
-      title,
+      title: title.trim(),
       description: form.get('description'),
       priority: form.get('priority'),
       status: form.get('status'),
@@ -510,7 +581,6 @@ function TaskDashboard({
     <main
       aria-labelledby="workspace-heading"
       className="workspace-task-view workspace-scroll workspace-width flex min-w-0 scroll-pb-6 flex-col gap-4 pt-5 pb-6 sm:gap-6 sm:pt-8"
-      tabIndex={0}
     >
       <h1
         id="workspace-heading"
@@ -525,8 +595,8 @@ function TaskDashboard({
         aria-labelledby="task-list-heading"
         className="workspace-panel min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
       >
-        <div className="space-y-3 p-3.5 sm:p-5">
-          <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+        <div className="workspace-list-toolbar grid gap-3 p-3.5 sm:p-5">
+          <div className="workspace-list-heading flex min-h-7 flex-wrap items-center justify-between gap-2">
             <h2
               id="task-list-heading"
               className="text-lg font-semibold tracking-tight"
@@ -541,8 +611,8 @@ function TaskDashboard({
               </p>
             )}
           </div>
-          <div className="grid gap-2.5 min-[23rem]:grid-cols-2 md:flex">
-            <div className="relative min-w-0 min-[23rem]:col-span-2 md:mr-auto md:max-w-[22rem] md:flex-1">
+          <div className="workspace-list-filters grid min-w-0 grid-cols-2 gap-2.5 md:flex">
+            <div className="relative col-span-2 min-w-0 md:mr-auto md:max-w-[22rem] md:flex-1">
               <SearchIcon
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -562,7 +632,7 @@ function TaskDashboard({
               aria-label="Filter by status"
               value={status}
               onChange={(event) =>
-                setStatus(event.target.value as TaskStatus | '')
+                requestTasks({ status: event.target.value as TaskStatus | '' })
               }
             >
               <NativeSelectOption value="">All statuses</NativeSelectOption>
@@ -577,7 +647,9 @@ function TaskDashboard({
               aria-label="Filter by priority"
               value={priority}
               onChange={(event) =>
-                setPriority(event.target.value as TaskPriority | '')
+                requestTasks({
+                  priority: event.target.value as TaskPriority | '',
+                })
               }
             >
               <NativeSelectOption value="">All priorities</NativeSelectOption>
@@ -590,9 +662,7 @@ function TaskDashboard({
           </div>
         </div>
 
-        <div className="sr-only" role="status">
-          {confirmation}
-        </div>
+        <output className="sr-only">{confirmation}</output>
         {(loadError || actionError) && (
           <div
             role="alert"
@@ -615,7 +685,7 @@ function TaskDashboard({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setRefresh((value) => value + 1)}
+                  onClick={() => requestTasks()}
                 >
                   Retry
                 </Button>
@@ -625,12 +695,9 @@ function TaskDashboard({
         )}
 
         {!list && loading && (
-          <div
-            role="status"
-            className="grid min-h-56 place-items-center border-t p-5 text-sm text-muted-foreground"
-          >
+          <output className="grid min-h-56 place-items-center border-t p-5 text-sm text-muted-foreground">
             Loading tasks…
-          </div>
+          </output>
         )}
 
         <div aria-busy={loading}>
@@ -776,10 +843,8 @@ function TaskDashboard({
                   variant="outline"
                   className="mt-2 h-10 px-3"
                   onClick={() => {
-                    setQuery('');
                     setSearch('');
-                    setStatus('');
-                    setPriority('');
+                    requestTasks({ query: '', status: '', priority: '' });
                   }}
                 >
                   Clear filters
