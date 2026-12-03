@@ -1,0 +1,125 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--brand-tint);
+  --color-accent-foreground: var(--brand-ink);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-ink: var(--brand-ink);
+  --color-success-tint: var(--success-tint);
+  --color-success-ink: var(--success-ink);
+  --color-amber-tint: var(--amber-tint);
+  --color-amber-ink: var(--amber-ink);
+  --color-rose-tint: var(--rose-tint);
+  --color-rose-ink: var(--rose-ink);
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+}
+
+:root {
+  color-scheme: light;
+  --background: #f7f7fa;
+  --foreground: #242133;
+  --card: #ffffff;
+  --primary: #5d41b8;
+  --primary-foreground: #ffffff;
+  --muted: #f1f0f5;
+  --muted-foreground: #625d73;
+  --border: #e4e2ec;
+  --input: #dcd9e7;
+  --ring: #7960cf;
+  --destructive: #a12b48;
+  --brand-tint: #eeebfa;
+  --brand-ink: #563ba9;
+  --success-tint: #e4f4ec;
+  --success-ink: #1e6b47;
+  --amber-tint: #fbf0db;
+  --amber-ink: #795219;
+  --rose-tint: #fae9ec;
+  --rose-ink: #9d3049;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --background: #161520;
+  --foreground: #f0edf7;
+  --card: #201e2c;
+  --primary: #b49bfc;
+  --primary-foreground: #211537;
+  --muted: #292637;
+  --muted-foreground: #b5adc5;
+  --border: #383347;
+  --input: #48425a;
+  --ring: #b29afa;
+  --destructive: #ffa1b8;
+  --brand-tint: #352952;
+  --brand-ink: #ccb9ff;
+  --success-tint: #223a32;
+  --success-ink: #a9e5c5;
+  --amber-tint: #3c3023;
+  --amber-ink: #f1ca88;
+  --rose-tint: #442937;
+  --rose-ink: #ffafc0;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply min-h-screen bg-background text-foreground;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  a {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.workspace-select > select {
+  height: 2.75rem;
+  font-size: 1rem;
+}
+
+@media (min-width: 48rem) {
+  .workspace-select > select {
+    font-size: 0.875rem;
+  }
+}

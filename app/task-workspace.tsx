@@ -1,0 +1,929 @@
+'use client';
+
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  ClipboardListIcon,
+  Clock3Icon,
+  ListChecksIcon,
+  LogOutIcon,
+  MoonIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  SunIcon,
+  Trash2Icon,
+} from 'lucide-react';
+import {
+  type FormEvent,
+  type MouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  TASK_DESCRIPTION_MAX_LENGTH,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  TASK_TITLE_MAX_LENGTH,
+  type Task,
+  type TaskCounts,
+  type TaskList,
+  type TaskPriority,
+  type TaskStatus,
+} from '@/lib/tasks';
+import { cn } from '@/lib/utils';
+
+const statusNames = { pending: 'Pending', completed: 'Completed' };
+const priorityNames = { low: 'Low', medium: 'Medium', high: 'High' };
+const priorityStyles = {
+  low: 'bg-brand-tint text-brand-ink',
+  medium: 'bg-amber-tint text-amber-ink',
+  high: 'bg-rose-tint text-rose-ink',
+};
+const summaries = [
+  {
+    key: 'total',
+    label: 'Total tasks',
+    icon: ClipboardListIcon,
+    color: 'bg-brand-tint text-brand-ink',
+  },
+  {
+    key: 'pending',
+    label: 'Pending',
+    icon: Clock3Icon,
+    color: 'bg-amber-tint text-amber-ink',
+  },
+  {
+    key: 'completed',
+    label: 'Completed',
+    icon: CircleCheckIcon,
+    color: 'bg-success-tint text-success-ink',
+  },
+] as const;
+const rowColumns =
+  'sm:grid-cols-[minmax(0,1fr)_7rem_6rem_5.25rem_5rem] lg:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem_5.5rem]';
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+});
+
+type WorkspaceProps = {
+  displayName: string | null;
+  signInPath: string;
+  signOutPath: string;
+};
+
+class RequestError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, redirect: 'manual' });
+  if (response.type === 'opaqueredirect') {
+    throw new RequestError(401, 'Sign in to view your tasks.');
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: { message?: unknown };
+    } | null;
+    const message = body?.error?.message;
+    throw new RequestError(
+      response.status,
+      typeof message === 'string'
+        ? message
+        : response.status === 401
+          ? 'Sign in to view your tasks.'
+          : 'The request failed. Please try again.',
+    );
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof RequestError
+    ? error.message
+    : 'Could not reach the server. Please try again.';
+}
+
+function WorkspaceHeader({
+  displayName,
+  signOutPath,
+}: Pick<WorkspaceProps, 'displayName' | 'signOutPath'>) {
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    function syncTheme() {
+      let theme: string | null = null;
+      try {
+        theme = window.localStorage.getItem('task-workspace-theme');
+      } catch {
+        // The theme still works when browser storage is unavailable.
+      }
+      const darkMode = theme ? theme === 'dark' : system.matches;
+      document.documentElement.classList.toggle('dark', darkMode);
+      setDark(darkMode);
+    }
+    syncTheme();
+    system.addEventListener('change', syncTheme);
+    return () => system.removeEventListener('change', syncTheme);
+  }, []);
+
+  function toggleTheme() {
+    document.documentElement.classList.toggle('dark', !dark);
+    try {
+      window.localStorage.setItem(
+        'task-workspace-theme',
+        dark ? 'light' : 'dark',
+      );
+    } catch {
+      // The current theme remains active for this page.
+    }
+    setDark(!dark);
+  }
+
+  return (
+    <header className="border-b bg-card">
+      <div className="mx-auto flex h-[4.25rem] w-full max-w-[70rem] items-center justify-between gap-3 px-4 sm:px-8">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+            <ListChecksIcon aria-hidden="true" className="size-5" />
+          </span>
+          <span className="truncate text-sm font-semibold tracking-tight sm:text-base">
+            Task Workspace
+          </span>
+        </div>
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+          <Button
+            type="button"
+            size="icon-lg"
+            variant="ghost"
+            className="size-11 text-muted-foreground"
+            onClick={toggleTheme}
+            aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {dark ? (
+              <SunIcon aria-hidden="true" />
+            ) : (
+              <MoonIcon aria-hidden="true" />
+            )}
+          </Button>
+          {displayName && (
+            <>
+              <span
+                className="hidden h-6 w-px bg-border sm:block"
+                aria-hidden="true"
+              />
+              <span
+                className="hidden max-w-48 truncate text-sm font-medium md:block"
+                title={displayName}
+              >
+                {displayName}
+              </span>
+              <a
+                href={signOutPath}
+                target="_top"
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'icon-lg' }),
+                  'size-11 text-muted-foreground',
+                )}
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <LogOutIcon aria-hidden="true" />
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function TaskSummary({ counts }: { counts?: TaskCounts }) {
+  return (
+    <dl aria-label="Task counts" className="grid grid-cols-3 gap-2.5 sm:gap-4">
+      {summaries.map(({ key, label, icon: Icon, color }) => (
+        <div
+          key={key}
+          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card px-3 py-3.5 shadow-xs sm:flex-row sm:items-center sm:gap-4 sm:p-5"
+        >
+          <span
+            className={cn(
+              'grid size-9 shrink-0 place-items-center rounded-lg sm:size-11',
+              color,
+            )}
+            aria-hidden="true"
+          >
+            <Icon className="size-4.5 sm:size-5" />
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5 sm:gap-1">
+            <dt className="text-sm leading-tight font-medium text-muted-foreground">
+              {label}
+            </dt>
+            <dd className="text-[1.5rem] leading-tight font-semibold tracking-tight tabular-nums sm:text-[1.75rem]">
+              {counts ? (
+                counts[key]
+              ) : (
+                <span
+                  aria-label="Unavailable"
+                  className="text-muted-foreground"
+                >
+                  —
+                </span>
+              )}
+            </dd>
+          </div>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type Editor = { task: Task | null };
+
+export function TaskWorkspace(props: WorkspaceProps) {
+  return (
+    <>
+      <WorkspaceHeader
+        displayName={props.displayName}
+        signOutPath={props.signOutPath}
+      />
+      {props.displayName ? (
+        <TaskDashboard signInPath={props.signInPath} />
+      ) : (
+        <main className="mx-auto mt-16 w-[calc(100%-2rem)] max-w-md rounded-2xl border bg-card p-8 text-center shadow-xs sm:mt-24">
+          <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-brand-tint text-brand-ink">
+            <ListChecksIcon aria-hidden="true" className="size-6" />
+          </span>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Your task workspace
+          </h1>
+          <p className="mt-2 text-base text-muted-foreground">
+            Sign in to create and manage your tasks.
+          </p>
+          <a
+            href={props.signInPath}
+            target="_top"
+            className={cn(buttonVariants(), 'mt-6 h-11 px-4')}
+          >
+            Sign in with ChatGPT
+          </a>
+        </main>
+      )}
+    </>
+  );
+}
+
+function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<TaskStatus | ''>('');
+  const [priority, setPriority] = useState<TaskPriority | ''>('');
+  const [list, setList] = useState<TaskList | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<{
+    message: string;
+    unauthorized: boolean;
+  } | null>(null);
+  const [actionError, setActionError] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [deleting, setDeleting] = useState<Task | null>(null);
+  const [mutating, setMutating] = useState(false);
+  const [dialogError, setDialogError] = useState('');
+  const addButton = useRef<HTMLButtonElement>(null);
+  const lastTrigger = useRef<HTMLElement | null>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(search.trim()), 180);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams();
+    if (query) params.set('q', query);
+    if (status) params.set('status', status);
+    if (priority) params.set('priority', priority);
+    setLoading(true);
+    setLoadError(null);
+
+    request<TaskList>(`/api/tasks?${params}`, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setList(data);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const unauthorized =
+          error instanceof RequestError && error.status === 401;
+        setLoadError({ message: errorMessage(error), unauthorized });
+        if (unauthorized) setList(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [query, status, priority, refresh]);
+
+  function openEditor(event: MouseEvent<HTMLButtonElement>, task: Task | null) {
+    if (mutating) return;
+    lastTrigger.current = event.currentTarget;
+    setDialogError('');
+    setEditor({ task });
+  }
+
+  function confirmDelete(event: MouseEvent<HTMLButtonElement>, task: Task) {
+    if (mutating) return;
+    lastTrigger.current = event.currentTarget;
+    setDialogError('');
+    setDeleting(task);
+  }
+
+  function restoreFocus() {
+    return lastTrigger.current?.isConnected
+      ? lastTrigger.current
+      : (addButton.current ?? false);
+  }
+
+  async function mutate(
+    path: string,
+    method: 'POST' | 'PATCH' | 'DELETE',
+    message: string,
+    input?: object,
+    dialog = false,
+  ) {
+    if (mutating) return;
+    setMutating(true);
+    setActionError('');
+    setConfirmation('');
+    setDialogError('');
+    try {
+      await request(path, {
+        method,
+        ...(input && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        }),
+      });
+      if (method === 'DELETE') lastTrigger.current = addButton.current;
+      setEditor(null);
+      setDeleting(null);
+      setConfirmation(message);
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 401) {
+        setList(null);
+        setEditor(null);
+        setDeleting(null);
+        setLoadError({ message: error.message, unauthorized: true });
+        return;
+      }
+      if (dialog) setDialogError(errorMessage(error));
+      else setActionError(errorMessage(error));
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  function saveTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editor) return;
+    const form = new FormData(event.currentTarget);
+    const title = String(form.get('title') ?? '').trim();
+    if (!title) {
+      setDialogError('Enter a title for your task.');
+      return;
+    }
+
+    const input = {
+      title,
+      description: form.get('description'),
+      priority: form.get('priority'),
+      status: form.get('status'),
+    };
+    if (editor.task) {
+      void mutate(
+        `/api/tasks/${encodeURIComponent(editor.task.id)}`,
+        'PATCH',
+        'Task updated.',
+        input,
+        true,
+      );
+    } else {
+      void mutate('/api/tasks', 'POST', 'Task created.', input, true);
+    }
+  }
+
+  const filtered = Boolean(query || status || priority);
+  const taskPath = (task: Task) => `/api/tasks/${encodeURIComponent(task.id)}`;
+
+  return (
+    <main className="mx-auto flex w-full max-w-[70rem] flex-col gap-6 px-4 pt-8 pb-16 sm:gap-8 sm:px-8 sm:pt-12">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-3xl leading-tight font-semibold tracking-[-0.045em] sm:text-[2.5rem]">
+          My tasks
+        </h1>
+        <Button
+          ref={addButton}
+          type="button"
+          className="h-11 px-3.5 shadow-xs sm:px-4"
+          onClick={(event) => openEditor(event, null)}
+          disabled={loadError?.unauthorized}
+          aria-disabled={mutating || undefined}
+        >
+          <PlusIcon aria-hidden="true" data-icon="inline-start" /> New task
+        </Button>
+      </div>
+
+      <TaskSummary counts={list?.counts} />
+
+      <section
+        aria-labelledby="task-list-heading"
+        className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
+      >
+        <div className="space-y-3 p-3.5 sm:p-5">
+          <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+            <h2
+              id="task-list-heading"
+              className="text-lg font-semibold tracking-tight"
+            >
+              Task list
+            </h2>
+            {list && (
+              <p className="text-sm text-muted-foreground" aria-live="polite">
+                {loading
+                  ? 'Updating…'
+                  : `${list.tasks.length} ${list.tasks.length === 1 ? 'task' : 'tasks'}`}
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:flex">
+            <div className="relative col-span-2 sm:mr-auto sm:w-full sm:max-w-[22rem]">
+              <SearchIcon
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                className="h-11 bg-card pl-9"
+                aria-label="Search tasks by title"
+                placeholder="Search by title"
+                maxLength={TASK_TITLE_MAX_LENGTH}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+            <NativeSelect
+              className="workspace-select w-full sm:w-36"
+              aria-label="Filter by status"
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as TaskStatus | '')
+              }
+            >
+              <NativeSelectOption value="">All statuses</NativeSelectOption>
+              {TASK_STATUSES.map((value) => (
+                <NativeSelectOption key={value} value={value}>
+                  {statusNames[value]}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <NativeSelect
+              className="workspace-select w-full sm:w-36"
+              aria-label="Filter by priority"
+              value={priority}
+              onChange={(event) =>
+                setPriority(event.target.value as TaskPriority | '')
+              }
+            >
+              <NativeSelectOption value="">All priorities</NativeSelectOption>
+              {TASK_PRIORITIES.map((value) => (
+                <NativeSelectOption key={value} value={value}>
+                  {priorityNames[value]}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        </div>
+
+        <div className="sr-only" role="status">
+          {confirmation}
+        </div>
+        {(loadError || actionError) && (
+          <div
+            role="alert"
+            className="mx-3.5 mb-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-rose-tint px-3 py-2.5 text-sm text-rose-ink sm:mx-5"
+          >
+            <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
+            <p className="min-w-0 flex-1">
+              {loadError?.message ?? actionError}
+            </p>
+            {loadError?.unauthorized ? (
+              <a
+                href={signInPath}
+                target="_top"
+                className="font-semibold underline underline-offset-2"
+              >
+                Sign in
+              </a>
+            ) : (
+              loadError && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setRefresh((value) => value + 1)}
+                >
+                  Retry
+                </Button>
+              )
+            )}
+          </div>
+        )}
+
+        {!list && loading && (
+          <div
+            role="status"
+            className="grid min-h-56 place-items-center border-t p-5 text-sm text-muted-foreground"
+          >
+            Loading tasks…
+          </div>
+        )}
+
+        <div aria-busy={loading}>
+          {!!list?.tasks.length && (
+            <>
+              <div
+                aria-hidden="true"
+                className={cn(
+                  'hidden gap-3 border-y bg-muted/65 px-5 py-2.5 text-sm font-medium text-muted-foreground sm:grid',
+                  rowColumns,
+                )}
+              >
+                <span>Task</span>
+                <span>Status</span>
+                <span>Priority</span>
+                <span>Updated</span>
+              </div>
+              <ul className="divide-y border-t sm:border-t-0">
+                {list.tasks.map((task) => (
+                  <li
+                    key={task.id}
+                    className={cn(
+                      'group grid grid-cols-[1fr_auto_auto] items-center gap-x-2.5 gap-y-2.5 px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-3.5',
+                      rowColumns,
+                    )}
+                  >
+                    <div className="col-span-2 flex min-w-0 items-start gap-3 sm:col-span-1">
+                      <Checkbox
+                        checked={task.status === 'completed'}
+                        aria-label={`Mark ${task.title} as ${task.status === 'completed' ? 'pending' : 'completed'}`}
+                        className="mt-1 size-[1.125rem] rounded-[5px] border-muted-foreground/60"
+                        aria-disabled={mutating || undefined}
+                        onCheckedChange={(checked) => {
+                          const nextStatus = checked ? 'completed' : 'pending';
+                          void mutate(
+                            taskPath(task),
+                            'PATCH',
+                            checked
+                              ? 'Task completed.'
+                              : 'Task marked pending.',
+                            { status: nextStatus },
+                          );
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          className="block w-fit max-w-full rounded-sm text-left text-[0.9375rem] leading-snug font-semibold break-words hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-base"
+                          onClick={(event) => openEditor(event, task)}
+                          aria-disabled={mutating || undefined}
+                        >
+                          {task.title}
+                        </button>
+                        {task.description && (
+                          <p className="mt-0.5 line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">
+                            {task.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <span
+                      className={cn(
+                        'order-2 ml-7 inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-sm leading-none font-medium whitespace-nowrap sm:order-0 sm:ml-0',
+                        task.status === 'completed'
+                          ? 'bg-success-tint text-success-ink'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-current"
+                      />
+                      {statusNames[task.status]}
+                    </span>
+                    <span
+                      className={cn(
+                        'order-3 inline-flex w-fit rounded-md px-2 py-1 text-sm leading-none font-medium sm:order-0',
+                        priorityStyles[task.priority],
+                      )}
+                    >
+                      {priorityNames[task.priority]}
+                    </span>
+                    <time
+                      dateTime={task.updatedAt}
+                      className="order-4 justify-self-end whitespace-nowrap text-xs text-muted-foreground sm:order-0 sm:justify-self-start sm:text-sm"
+                    >
+                      {dateFormat.format(new Date(task.updatedAt))}
+                    </time>
+                    <div className="order-1 flex shrink-0 items-center justify-end gap-0.5 sm:order-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-10 text-muted-foreground"
+                        aria-label={`Edit ${task.title}`}
+                        title="Edit task"
+                        aria-disabled={mutating || undefined}
+                        onClick={(event) => openEditor(event, task)}
+                      >
+                        <PencilIcon aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-10 text-muted-foreground hover:text-destructive"
+                        aria-label={`Delete ${task.title}`}
+                        title="Delete task"
+                        aria-disabled={mutating || undefined}
+                        onClick={(event) => confirmDelete(event, task)}
+                      >
+                        <Trash2Icon aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {list && !list.tasks.length && (
+            <div className="flex min-h-64 flex-col items-center justify-center gap-2 border-t px-5 py-9 text-center sm:min-h-72">
+              <span className="mb-2 grid size-12 place-items-center rounded-xl bg-brand-tint text-brand-ink">
+                {filtered ? (
+                  <SearchIcon aria-hidden="true" className="size-5" />
+                ) : (
+                  <ClipboardListIcon aria-hidden="true" className="size-5" />
+                )}
+              </span>
+              <h3 className="text-base font-semibold">
+                {filtered ? 'No matching tasks' : 'No tasks yet'}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {filtered
+                  ? 'Try a different search or clear your filters.'
+                  : 'Add a task to start planning your work.'}
+              </p>
+              {filtered ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2 h-10 px-3"
+                  onClick={() => {
+                    setQuery('');
+                    setSearch('');
+                    setStatus('');
+                    setPriority('');
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2 h-10 px-3"
+                  onClick={(event) => openEditor(event, null)}
+                  aria-disabled={mutating || undefined}
+                >
+                  <PlusIcon aria-hidden="true" data-icon="inline-start" />{' '}
+                  Create your first task
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <Dialog
+        open={Boolean(editor)}
+        onOpenChange={(open) => {
+          if (!open && !mutating) setEditor(null);
+        }}
+      >
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto p-5 sm:max-w-md"
+          initialFocus={titleInput}
+          finalFocus={restoreFocus}
+          showCloseButton={!mutating}
+        >
+          <DialogHeader className="pr-7">
+            <DialogTitle className="text-xl font-semibold tracking-tight">
+              {editor?.task ? 'Edit task' : 'New task'}
+            </DialogTitle>
+            <DialogDescription>
+              {editor?.task
+                ? 'Update the details or status of this task.'
+                : 'Add a title and choose a priority.'}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            key={editor?.task?.id ?? 'new'}
+            onSubmit={saveTask}
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="task-title">Title</Label>
+              <Input
+                ref={titleInput}
+                id="task-title"
+                name="title"
+                className="h-11"
+                required
+                maxLength={TASK_TITLE_MAX_LENGTH}
+                defaultValue={editor?.task?.title}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="task-description">
+                Description{' '}
+                <span className="font-normal text-muted-foreground">
+                  optional
+                </span>
+              </Label>
+              <Textarea
+                id="task-description"
+                name="description"
+                className="min-h-22"
+                rows={3}
+                maxLength={TASK_DESCRIPTION_MAX_LENGTH}
+                defaultValue={editor?.task?.description}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="task-priority">Priority</Label>
+                <NativeSelect
+                  id="task-priority"
+                  name="priority"
+                  className="workspace-select w-full"
+                  defaultValue={editor?.task?.priority ?? 'medium'}
+                >
+                  {TASK_PRIORITIES.map((value) => (
+                    <NativeSelectOption key={value} value={value}>
+                      {priorityNames[value]}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="task-status">Status</Label>
+                <NativeSelect
+                  id="task-status"
+                  name="status"
+                  className="workspace-select w-full"
+                  defaultValue={editor?.task?.status ?? 'pending'}
+                >
+                  {TASK_STATUSES.map((value) => (
+                    <NativeSelectOption key={value} value={value}>
+                      {statusNames[value]}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+            {dialogError && (
+              <p
+                role="alert"
+                className="rounded-lg bg-rose-tint px-3 py-2 text-sm text-rose-ink"
+              >
+                {dialogError}
+              </p>
+            )}
+            <DialogFooter className="-mx-5 -mb-5 px-5">
+              <DialogClose
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 px-4"
+                    disabled={mutating}
+                  />
+                }
+              >
+                Cancel
+              </DialogClose>
+              <Button type="submit" className="h-11 px-4" disabled={mutating}>
+                {mutating
+                  ? 'Saving…'
+                  : editor?.task
+                    ? 'Save changes'
+                    : 'Create task'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={Boolean(deleting)}
+        onOpenChange={(open) => {
+          if (!open && !mutating) setDeleting(null);
+        }}
+      >
+        <AlertDialogContent
+          finalFocus={restoreFocus}
+          className="max-w-[calc(100%-2rem)] p-5"
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-semibold tracking-tight">
+              Delete task?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              “{deleting?.title}” will be permanently deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {dialogError && (
+            <p
+              role="alert"
+              className="rounded-lg bg-rose-tint px-3 py-2 text-sm text-rose-ink"
+            >
+              {dialogError}
+            </p>
+          )}
+          <AlertDialogFooter className="-mx-5 -mb-5 px-5">
+            <AlertDialogCancel className="h-11 px-4" disabled={mutating}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              className="h-11 px-4"
+              disabled={mutating}
+              onClick={() => {
+                if (deleting)
+                  void mutate(
+                    taskPath(deleting),
+                    'DELETE',
+                    'Task deleted.',
+                    undefined,
+                    true,
+                  );
+              }}
+            >
+              {mutating ? 'Deleting…' : 'Delete task'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </main>
+  );
+}
