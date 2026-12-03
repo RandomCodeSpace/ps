@@ -60,6 +60,10 @@
   --rose-tint: #fae9ec;
   --rose-ink: #9d3049;
   --standalone-status-bar: #2b2048;
+  --workspace-safe-top: env(safe-area-inset-top, 0px);
+  --workspace-safe-right: env(safe-area-inset-right, 0px);
+  --workspace-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --workspace-safe-left: env(safe-area-inset-left, 0px);
 }
 
 :root.dark {
@@ -97,6 +101,7 @@
 
   html {
     @apply font-sans;
+    -webkit-text-size-adjust: 100%;
   }
 
   button:not(:disabled),
@@ -153,15 +158,15 @@ body {
 }
 
 .workspace-header {
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--workspace-safe-top);
 }
 
 @media (display-mode: standalone) {
   .workspace-header {
     /* The translucent iOS status bar has light system labels. */
     background-image: linear-gradient(
-      var(--standalone-status-bar) env(safe-area-inset-top),
-      transparent env(safe-area-inset-top)
+      var(--standalone-status-bar) var(--workspace-safe-top),
+      transparent var(--workspace-safe-top)
     );
   }
 }
@@ -182,11 +187,11 @@ body {
 .workspace-width {
   --workspace-gutter: 1rem;
   padding-right: max(
-    calc(var(--workspace-gutter) + env(safe-area-inset-right)),
+    calc(var(--workspace-gutter) + var(--workspace-safe-right)),
     calc((100% - 66rem) / 2)
   );
   padding-left: max(
-    calc(var(--workspace-gutter) + env(safe-area-inset-left)),
+    calc(var(--workspace-gutter) + var(--workspace-safe-left)),
     calc((100% - 66rem) / 2)
   );
 }
@@ -202,12 +207,12 @@ body {
 }
 
 .workspace-bottom {
-  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(0.75rem + var(--workspace-safe-bottom));
 }
 
 .workspace-dialog {
-  --dialog-top: max(1rem, env(safe-area-inset-top));
-  --dialog-bottom: max(1rem, env(safe-area-inset-bottom));
+  --dialog-top: max(1rem, var(--workspace-safe-top));
+  --dialog-bottom: max(1rem, var(--workspace-safe-bottom));
   --dialog-height: var(--workspace-visible-height, 100dvh);
   transition-property: opacity, transform;
   top: calc(
@@ -215,10 +220,10 @@ body {
       (var(--dialog-height) + var(--dialog-top) - var(--dialog-bottom)) / 2
   );
   left: calc(
-    (100% + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2
+    (100% + var(--workspace-safe-left) - var(--workspace-safe-right)) / 2
   );
   width: calc(
-    100% - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right)
+    100% - 2rem - var(--workspace-safe-left) - var(--workspace-safe-right)
   );
   max-height: calc(
     var(--dialog-height) - var(--dialog-top) - var(--dialog-bottom)
@@ -231,14 +236,56 @@ body {
   }
 }
 
-@media (display-mode: standalone) and (pointer: coarse) and (max-height: 32rem) {
+@media (width < 40rem), (pointer: coarse) and (max-height: 32rem) {
   .workspace-footer {
     justify-content: center;
+    padding-inline: calc(
+      var(--workspace-gutter) +
+        max(var(--workspace-safe-left), var(--workspace-safe-right))
+    );
   }
 
   .workspace-create-button {
     width: min(100%, 18rem);
     border-radius: 9999px;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 32rem) {
+  .workspace-header > .workspace-width {
+    height: 3rem;
+  }
+
+  .workspace-scroll {
+    gap: 0.75rem;
+    padding-block-start: 0.75rem;
+  }
+
+  .workspace-footer {
+    padding-top: 0.5rem;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 40rem) and (max-height: 32rem) {
+  .workspace-task-view {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    align-items: center;
+  }
+
+  .workspace-task-view > h1 {
+    font-size: 1.75rem;
+    padding-inline-end: 0.75rem;
+  }
+
+  .workspace-task-view > dl > div {
+    padding: 0.625rem 0.75rem;
+  }
+
+  .workspace-task-view > section {
+    grid-column: 1 / -1;
   }
 }
 
@@ -256,8 +303,15 @@ body {
   font-size: 1rem;
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (pointer: fine) {
   .workspace-select > select {
     font-size: 0.875rem;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-slot='input'],
+  [data-slot='textarea'] {
+    font-size: 1rem;
   }
 }

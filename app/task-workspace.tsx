@@ -92,7 +92,7 @@ const summaries = [
   },
 ] as const;
 const rowColumns =
-  'sm:grid-cols-[minmax(0,1fr)_7rem_6rem_5.25rem_6rem] lg:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem_6rem]';
+  'lg:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem_6rem]';
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
@@ -509,7 +509,7 @@ function TaskDashboard({
   const taskList = (
     <main
       aria-labelledby="workspace-heading"
-      className="workspace-scroll workspace-width flex min-w-0 scroll-pb-6 flex-col gap-4 pt-5 pb-6 sm:gap-6 sm:pt-8"
+      className="workspace-task-view workspace-scroll workspace-width flex min-w-0 scroll-pb-6 flex-col gap-4 pt-5 pb-6 sm:gap-6 sm:pt-8"
       tabIndex={0}
     >
       <h1
@@ -541,8 +541,8 @@ function TaskDashboard({
               </p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:flex">
-            <div className="relative col-span-2 sm:mr-auto sm:w-full sm:max-w-[22rem]">
+          <div className="grid gap-2.5 min-[23rem]:grid-cols-2 md:flex">
+            <div className="relative min-w-0 min-[23rem]:col-span-2 md:mr-auto md:max-w-[22rem] md:flex-1">
               <SearchIcon
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -558,7 +558,7 @@ function TaskDashboard({
               />
             </div>
             <NativeSelect
-              className="workspace-select w-full sm:w-36"
+              className="workspace-select min-w-0 w-full md:w-36 md:shrink-0"
               aria-label="Filter by status"
               value={status}
               onChange={(event) =>
@@ -573,7 +573,7 @@ function TaskDashboard({
               ))}
             </NativeSelect>
             <NativeSelect
-              className="workspace-select w-full sm:w-36"
+              className="workspace-select min-w-0 w-full md:w-36 md:shrink-0"
               aria-label="Filter by priority"
               value={priority}
               onChange={(event) =>
@@ -639,7 +639,7 @@ function TaskDashboard({
               <div
                 aria-hidden="true"
                 className={cn(
-                  'hidden gap-3 border-y bg-muted/65 px-5 py-2.5 text-sm font-medium text-muted-foreground sm:grid',
+                  'hidden gap-3 border-y bg-muted/65 px-5 py-2.5 text-sm font-medium text-muted-foreground lg:grid',
                   rowColumns,
                 )}
               >
@@ -648,16 +648,16 @@ function TaskDashboard({
                 <span>Priority</span>
                 <span>Updated</span>
               </div>
-              <ul className="divide-y border-t sm:border-t-0">
+              <ul className="divide-y border-t lg:border-t-0">
                 {list.tasks.map((task) => (
                   <li
                     key={task.id}
                     className={cn(
-                      'group grid grid-cols-[1fr_auto_auto] items-center gap-x-2.5 gap-y-2.5 px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-3.5',
+                      'group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2.5 px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-3.5',
                       rowColumns,
                     )}
                   >
-                    <div className="col-span-2 flex min-w-0 items-start gap-3 sm:col-span-1">
+                    <div className="flex min-w-0 items-start gap-3">
                       <Checkbox
                         checked={task.status === 'completed'}
                         aria-label={`Mark ${task.title} as ${task.status === 'completed' ? 'pending' : 'completed'}`}
@@ -691,35 +691,37 @@ function TaskDashboard({
                         )}
                       </div>
                     </div>
-                    <span
-                      className={cn(
-                        'order-2 ml-7 inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-sm leading-none font-medium whitespace-nowrap sm:order-0 sm:ml-0',
-                        task.status === 'completed'
-                          ? 'bg-success-tint text-success-ink'
-                          : 'bg-muted text-muted-foreground',
-                      )}
-                    >
+                    <div className="order-2 col-span-full flex flex-wrap items-center gap-2 pl-8.5 lg:contents">
                       <span
-                        aria-hidden="true"
-                        className="size-1.5 rounded-full bg-current"
-                      />
-                      {statusNames[task.status]}
-                    </span>
-                    <span
-                      className={cn(
-                        'order-3 inline-flex w-fit rounded-md px-2 py-1 text-sm leading-none font-medium sm:order-0',
-                        priorityStyles[task.priority],
-                      )}
-                    >
-                      {priorityNames[task.priority]}
-                    </span>
-                    <time
-                      dateTime={task.updatedAt}
-                      className="order-4 justify-self-end whitespace-nowrap text-xs text-muted-foreground sm:order-0 sm:justify-self-start sm:text-sm"
-                    >
-                      {dateFormat.format(new Date(task.updatedAt))}
-                    </time>
-                    <div className="order-1 flex shrink-0 items-center justify-end gap-0.5 sm:order-0">
+                        className={cn(
+                          'inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-sm leading-none font-medium whitespace-nowrap',
+                          task.status === 'completed'
+                            ? 'bg-success-tint text-success-ink'
+                            : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-current"
+                        />
+                        {statusNames[task.status]}
+                      </span>
+                      <span
+                        className={cn(
+                          'inline-flex w-fit rounded-md px-2 py-1 text-sm leading-none font-medium',
+                          priorityStyles[task.priority],
+                        )}
+                      >
+                        {priorityNames[task.priority]}
+                      </span>
+                      <time
+                        dateTime={task.updatedAt}
+                        className="ml-auto whitespace-nowrap text-xs text-muted-foreground lg:ml-0 lg:text-sm"
+                      >
+                        {dateFormat.format(new Date(task.updatedAt))}
+                      </time>
+                    </div>
+                    <div className="order-1 flex shrink-0 items-center justify-end gap-0.5 lg:order-0">
                       <Button
                         type="button"
                         variant="ghost"

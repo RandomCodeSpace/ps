@@ -47,6 +47,8 @@ GitHub is the canonical development repository. The Sites-managed repository rec
 
 Open the deployed private Site in Safari and sign in with the authorized ChatGPT account. In Safari, choose **Share → Add to Home Screen**, leave **Open as Web App** on if shown, and launch **Tasks** from the Home Screen.
 
+Use iPhone 17 Pro Max and iPhone 18 Pro Max as the primary mobile preview devices. Both use a 440 × 956 CSS-pixel portrait viewport at 3×. Also check the 956 × 440 landscape viewport, a narrower phone, and a desktop viewport. The layout adapts to viewport size and the device’s reported safe areas.
+
 The app checks for a new deployment when it returns to the foreground or comes online, and every minute while visible. It reloads within the app after open task dialogs, saves, and focused form fields are clear. Task management needs a connection to the Site. ChatGPT handles sign-in and returns to the workspace.
 
 ## Estimated hosting usage
