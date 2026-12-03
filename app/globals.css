@@ -90,7 +90,7 @@
   }
 
   body {
-    @apply min-h-screen bg-background text-foreground;
+    @apply bg-background text-foreground;
   }
 
   html {
@@ -101,6 +101,86 @@
   select:not(:disabled),
   a {
     cursor: pointer;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.workspace-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  height: 100dvh;
+}
+
+.workspace-header {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (display-mode: standalone) {
+  .workspace-header {
+    /* The translucent iOS status bar has light system labels. */
+    background-image: linear-gradient(
+      #2b2048 env(safe-area-inset-top),
+      transparent env(safe-area-inset-top)
+    );
+  }
+}
+
+.workspace-width {
+  --workspace-gutter: 1rem;
+  padding-right: max(
+    calc(var(--workspace-gutter) + env(safe-area-inset-right)),
+    calc((100% - 66rem) / 2)
+  );
+  padding-left: max(
+    calc(var(--workspace-gutter) + env(safe-area-inset-left)),
+    calc((100% - 66rem) / 2)
+  );
+}
+
+.workspace-scroll,
+.workspace-dialog {
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+
+.workspace-scroll > * {
+  flex-shrink: 0;
+}
+
+.workspace-bottom {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.workspace-dialog {
+  --dialog-top: max(1rem, env(safe-area-inset-top));
+  --dialog-bottom: max(1rem, env(safe-area-inset-bottom));
+  --dialog-height: var(--workspace-visible-height, 100dvh);
+  transition-property: opacity, transform;
+  top: calc(
+    var(--workspace-visible-top, 0px) +
+      (var(--dialog-height) + var(--dialog-top) - var(--dialog-bottom)) / 2
+  );
+  left: calc(
+    (100% + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2
+  );
+  width: calc(
+    100% - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right)
+  );
+  max-height: calc(
+    var(--dialog-height) - var(--dialog-top) - var(--dialog-bottom)
+  );
+}
+
+@media (min-width: 40rem) {
+  .workspace-width {
+    --workspace-gutter: 2rem;
   }
 }
 

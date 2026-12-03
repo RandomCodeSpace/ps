@@ -1,3 +1,4 @@
+import { workspaceVersion } from '@/lib/workspace-version';
 import {
   chatGPTSignInPath,
   chatGPTSignOutPath,
@@ -12,6 +13,7 @@ export default async function Home() {
 
   return (
     <TaskWorkspace
+      version={workspaceVersion}
       displayName={user?.displayName ?? null}
       signInPath={chatGPTSignInPath('/')}
       signOutPath={chatGPTSignOutPath('/')}

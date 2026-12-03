@@ -61,6 +61,7 @@ import {
   type TaskStatus,
 } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
+import { WorkspaceUpdate } from './workspace-update';
 
 const statusNames = { pending: 'Pending', completed: 'Completed' };
 const priorityNames = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -90,13 +91,14 @@ const summaries = [
   },
 ] as const;
 const rowColumns =
-  'sm:grid-cols-[minmax(0,1fr)_7rem_6rem_5.25rem_5rem] lg:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem_5.5rem]';
+  'sm:grid-cols-[minmax(0,1fr)_7rem_6rem_5.25rem_6rem] lg:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem_6rem]';
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
 });
 
 type WorkspaceProps = {
+  version: string;
   displayName: string | null;
   signInPath: string;
   signOutPath: string;
@@ -177,8 +179,8 @@ function WorkspaceHeader({
   }
 
   return (
-    <header className="border-b bg-card">
-      <div className="mx-auto flex h-[4.25rem] w-full max-w-[70rem] items-center justify-between gap-3 px-4 sm:px-8">
+    <header className="workspace-header border-b bg-card">
+      <div className="workspace-width flex h-14 items-center justify-between gap-3 sm:h-16">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
             <ListChecksIcon aria-hidden="true" className="size-5" />
@@ -241,11 +243,11 @@ function TaskSummary({ counts }: { counts?: TaskCounts }) {
       {summaries.map(({ key, label, icon: Icon, color }) => (
         <div
           key={key}
-          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card px-3 py-3.5 shadow-xs sm:flex-row sm:items-center sm:gap-4 sm:p-5"
+          className="flex min-w-0 rounded-xl border bg-card p-2.5 shadow-xs sm:items-center sm:gap-4 sm:p-5"
         >
           <span
             className={cn(
-              'grid size-9 shrink-0 place-items-center rounded-lg sm:size-11',
+              'hidden size-11 shrink-0 place-items-center rounded-lg sm:grid',
               color,
             )}
             aria-hidden="true"
@@ -253,7 +255,7 @@ function TaskSummary({ counts }: { counts?: TaskCounts }) {
             <Icon className="size-4.5 sm:size-5" />
           </span>
           <div className="flex min-w-0 flex-col gap-0.5 sm:gap-1">
-            <dt className="text-sm leading-tight font-medium text-muted-foreground">
+            <dt className="text-xs leading-tight font-medium text-muted-foreground sm:text-sm">
               {label}
             </dt>
             <dd className="text-[1.5rem] leading-tight font-semibold tracking-tight tabular-nums sm:text-[1.75rem]">
@@ -279,38 +281,44 @@ type Editor = { task: Task | null };
 
 export function TaskWorkspace(props: WorkspaceProps) {
   return (
-    <>
+    <div className="workspace-shell">
       <WorkspaceHeader
         displayName={props.displayName}
         signOutPath={props.signOutPath}
       />
       {props.displayName ? (
-        <TaskDashboard signInPath={props.signInPath} />
+        <TaskDashboard signInPath={props.signInPath} version={props.version} />
       ) : (
-        <main className="mx-auto mt-16 w-[calc(100%-2rem)] max-w-md rounded-2xl border bg-card p-8 text-center shadow-xs sm:mt-24">
-          <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-brand-tint text-brand-ink">
-            <ListChecksIcon aria-hidden="true" className="size-6" />
-          </span>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Your task workspace
-          </h1>
-          <p className="mt-2 text-base text-muted-foreground">
-            Sign in to create and manage your tasks.
-          </p>
-          <a
-            href={props.signInPath}
-            target="_top"
-            className={cn(buttonVariants(), 'mt-6 h-11 px-4')}
-          >
-            Sign in with ChatGPT
-          </a>
+        <main className="workspace-scroll workspace-width workspace-bottom pt-12 sm:pt-20">
+          <WorkspaceUpdate version={props.version} />
+          <div className="mx-auto w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-xs sm:p-8">
+            <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-brand-tint text-brand-ink">
+              <ListChecksIcon aria-hidden="true" className="size-6" />
+            </span>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Your task workspace
+            </h1>
+            <p className="mt-2 text-base text-muted-foreground">
+              Sign in to create and manage your tasks.
+            </p>
+            <a
+              href={props.signInPath}
+              target="_top"
+              className={cn(buttonVariants(), 'mt-6 h-11 px-4')}
+            >
+              Sign in with ChatGPT
+            </a>
+          </div>
         </main>
       )}
-    </>
+    </div>
   );
 }
 
-function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
+function TaskDashboard({
+  signInPath,
+  version,
+}: Pick<WorkspaceProps, 'signInPath' | 'version'>) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<TaskStatus | ''>('');
@@ -331,6 +339,36 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
   const addButton = useRef<HTMLButtonElement>(null);
   const lastTrigger = useRef<HTMLElement | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
+  const dialogOpen = editor !== null || deleting !== null;
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!dialogOpen || !viewport) return;
+
+    const style = document.documentElement.style;
+    function clearViewport() {
+      style.removeProperty('--workspace-visible-top');
+      style.removeProperty('--workspace-visible-height');
+    }
+    function syncViewport() {
+      if (!viewport || viewport.scale !== 1) {
+        clearViewport();
+        return;
+      }
+      // iOS overlays the keyboard without resizing the layout viewport.
+      style.setProperty('--workspace-visible-top', `${viewport.offsetTop}px`);
+      style.setProperty('--workspace-visible-height', `${viewport.height}px`);
+    }
+
+    syncViewport();
+    viewport.addEventListener('resize', syncViewport);
+    viewport.addEventListener('scroll', syncViewport);
+    return () => {
+      viewport.removeEventListener('resize', syncViewport);
+      viewport.removeEventListener('scroll', syncViewport);
+      clearViewport();
+    };
+  }, [dialogOpen]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 180);
@@ -455,23 +493,18 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
   const filtered = Boolean(query || status || priority);
   const taskPath = (task: Task) => `/api/tasks/${encodeURIComponent(task.id)}`;
 
-  return (
-    <main className="mx-auto flex w-full max-w-[70rem] flex-col gap-6 px-4 pt-8 pb-16 sm:gap-8 sm:px-8 sm:pt-12">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl leading-tight font-semibold tracking-[-0.045em] sm:text-[2.5rem]">
-          My tasks
-        </h1>
-        <Button
-          ref={addButton}
-          type="button"
-          className="h-11 px-3.5 shadow-xs sm:px-4"
-          onClick={(event) => openEditor(event, null)}
-          disabled={loadError?.unauthorized}
-          aria-disabled={mutating || undefined}
-        >
-          <PlusIcon aria-hidden="true" data-icon="inline-start" /> New task
-        </Button>
-      </div>
+  const taskList = (
+    <main
+      aria-labelledby="workspace-heading"
+      className="workspace-scroll workspace-width flex min-w-0 flex-col gap-4 pt-5 pb-6 sm:gap-6 sm:pt-8"
+      tabIndex={0}
+    >
+      <h1
+        id="workspace-heading"
+        className="text-3xl leading-tight font-semibold tracking-[-0.045em] sm:text-[2.5rem]"
+      >
+        My tasks
+      </h1>
 
       <TaskSummary counts={list?.counts} />
 
@@ -615,7 +648,7 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
                       <Checkbox
                         checked={task.status === 'completed'}
                         aria-label={`Mark ${task.title} as ${task.status === 'completed' ? 'pending' : 'completed'}`}
-                        className="mt-1 size-[1.125rem] rounded-[5px] border-muted-foreground/60"
+                        className="relative mt-0.5 size-5.5 rounded-[5px] border-muted-foreground/60 after:absolute after:-inset-2.5"
                         aria-disabled={mutating || undefined}
                         onCheckedChange={(checked) => {
                           const nextStatus = checked ? 'completed' : 'pending';
@@ -678,7 +711,7 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-10 text-muted-foreground"
+                        className="size-11 text-muted-foreground"
                         aria-label={`Edit ${task.title}`}
                         title="Edit task"
                         aria-disabled={mutating || undefined}
@@ -690,7 +723,7 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-10 text-muted-foreground hover:text-destructive"
+                        className="size-11 text-muted-foreground hover:text-destructive"
                         aria-label={`Delete ${task.title}`}
                         title="Delete task"
                         aria-disabled={mutating || undefined}
@@ -752,7 +785,25 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
           )}
         </div>
       </section>
+    </main>
+  );
 
+  return (
+    <>
+      <WorkspaceUpdate version={version} blocked={dialogOpen || mutating} />
+      {taskList}
+      <footer className="workspace-width workspace-bottom flex justify-end border-t bg-card pt-3">
+        <Button
+          ref={addButton}
+          type="button"
+          className="h-12 w-full px-5 sm:w-auto"
+          onClick={(event) => openEditor(event, null)}
+          disabled={loadError?.unauthorized}
+          aria-disabled={mutating || undefined}
+        >
+          <PlusIcon aria-hidden="true" data-icon="inline-start" /> New task
+        </Button>
+      </footer>
       <Dialog
         open={Boolean(editor)}
         onOpenChange={(open) => {
@@ -760,7 +811,7 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
         }}
       >
         <DialogContent
-          className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto p-5 sm:max-w-md"
+          className="workspace-dialog gap-5 p-5 sm:max-w-md"
           initialFocus={titleInput}
           finalFocus={restoreFocus}
           showCloseButton={!mutating}
@@ -881,7 +932,7 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
       >
         <AlertDialogContent
           finalFocus={restoreFocus}
-          className="max-w-[calc(100%-2rem)] p-5"
+          className="workspace-dialog p-5"
         >
           <AlertDialogHeader>
             <AlertDialogTitle className="text-xl font-semibold tracking-tight">
@@ -924,6 +975,6 @@ function TaskDashboard({ signInPath }: Pick<WorkspaceProps, 'signInPath'>) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </>
   );
 }

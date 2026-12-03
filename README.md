@@ -37,6 +37,12 @@ No application environment variables or custom auth secrets are required. `.open
 
 GitHub is the canonical development repository. The Sites-managed repository receives the release commit. Commits pushed to GitHub take effect after a Sites release. Sites management and publishing are available via ChatGPT web or desktop. A standalone coding CLI can edit and test the source.
 
+## Install on iPhone or iPad
+
+Open the deployed private Site in Safari and sign in with the authorized ChatGPT account. In Safari, choose **Share → Add to Home Screen**, leave **Open as Web App** on if shown, and launch **Tasks** from the Home Screen.
+
+The app checks for a new deployment when it returns to the foreground or comes online, and every minute while visible. It reloads within the app after open task dialogs, saves, and focused form fields are clear. Task management needs a connection to the Site. ChatGPT handles sign-in and returns to the workspace.
+
 ## Estimated hosting usage
 
 About 27 credits/month at 10,000 requests and 1 MiB of stored data, calculated from 25 credits/month for D1, 15 credits per 100,000 requests, and 150 credits per GiB-month of database storage. This estimate excludes coding-agent usage. Plan allowances and billing dates are in the [Sites usage and cost guide](https://learn.chatgpt.com/docs/sites/usage-and-cost).
