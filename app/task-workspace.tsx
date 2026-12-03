@@ -92,8 +92,7 @@ const summaries = [
     color: 'bg-success-tint text-success-ink',
   },
 ] as const;
-const rowColumns =
-  'lg:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem_6rem]';
+const rowColumns = 'lg:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem_6rem]';
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
@@ -152,6 +151,19 @@ function WorkspaceHeader({
 }) {
   const [dark, setDark] = useState(false);
 
+  const applyThemeColor = useCallback((darkMode: boolean) => {
+    const color = darkMode ? '#0e181f' : '#f7f7fa';
+    let meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]:not([media])',
+    );
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = color;
+  }, []);
+
   useEffect(() => {
     const system = window.matchMedia('(prefers-color-scheme: dark)');
     function syncTheme() {
@@ -163,24 +175,27 @@ function WorkspaceHeader({
       }
       const darkMode = theme ? theme === 'dark' : system.matches;
       document.documentElement.classList.toggle('dark', darkMode);
+      applyThemeColor(darkMode);
       setDark(darkMode);
     }
     syncTheme();
     system.addEventListener('change', syncTheme);
     return () => system.removeEventListener('change', syncTheme);
-  }, []);
+  }, [applyThemeColor]);
 
   function toggleTheme() {
-    document.documentElement.classList.toggle('dark', !dark);
+    const nextDark = !dark;
+    document.documentElement.classList.toggle('dark', nextDark);
+    applyThemeColor(nextDark);
     try {
       window.localStorage.setItem(
         'task-workspace-theme',
-        dark ? 'light' : 'dark',
+        nextDark ? 'dark' : 'light',
       );
     } catch {
       // The current theme remains active for this page.
     }
-    setDark(!dark);
+    setDark(nextDark);
   }
 
   return (
@@ -295,39 +310,74 @@ export function TaskWorkspace(props: WorkspaceProps) {
   const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const root = document.documentElement;
     const shell = shellRef.current;
     if (!shell) return;
 
-    const syncBottomInset = () => {
-      const standalonePortrait = window.matchMedia(
-        '(display-mode: standalone) and (pointer: coarse) and (orientation: portrait)',
-      ).matches;
-      const { height, width } = window.screen;
-      const gap = height - shell.clientHeight;
-      const topInset = Number.parseFloat(
-        getComputedStyle(shell).getPropertyValue('--workspace-safe-top'),
-      );
+    const syncStandaloneHeight = () => {
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      const standalone =
+        (window.matchMedia('(display-mode: standalone)').matches && coarse) ||
+        Boolean(
+          (window.navigator as Navigator & { standalone?: boolean }).standalone,
+        );
+      if (!standalone) {
+        root.style.removeProperty('--workspace-standalone-height');
+        return;
+      }
 
-      // Some iOS Home Screen apps already reserve a system strip below the
-      // viewport whose height matches the reported top inset.
+      const viewport = window.visualViewport;
+      if (viewport && viewport.scale !== 1) return;
+      if (viewport && viewport.height < shell.clientHeight - 100) return;
+
+      root.style.removeProperty('--workspace-standalone-height');
+      const measuredHeight = shell.clientHeight;
+      const measuredWidth = shell.clientWidth;
+
+      const portrait = window.matchMedia('(orientation: portrait)').matches;
+      const screenLong = Math.max(window.screen.width, window.screen.height);
+      const screenShort = Math.min(window.screen.width, window.screen.height);
+      const expectedWidth = portrait ? screenShort : screenLong;
+      const expectedHeight = portrait ? screenLong : screenShort;
+      const gap = expectedHeight - measuredHeight;
+
+      const styles = getComputedStyle(shell);
+      const topInset =
+        Number.parseFloat(styles.getPropertyValue('--workspace-safe-top')) || 0;
+      const bottomInset =
+        Number.parseFloat(styles.getPropertyValue('--workspace-safe-bottom')) ||
+        0;
+
+      // Some iOS Home Screen web apps under-report CSS viewport height by a
+      // safe-area inset even though the WebView spans the full physical screen.
+      const matchesInsetShortfall =
+        gap > 0 &&
+        ((topInset > 0 && Math.abs(gap - topInset) < 2) ||
+          (bottomInset > 0 && Math.abs(gap - bottomInset) < 2) ||
+          (topInset > 0 &&
+            bottomInset > 0 &&
+            Math.abs(gap - (topInset + bottomInset)) < 2));
+
       if (
-        standalonePortrait &&
-        Math.abs(width - shell.clientWidth) < 2 &&
-        topInset > 0 &&
-        Math.abs(gap - topInset) < 2
+        Math.abs(expectedWidth - measuredWidth) < 2 &&
+        matchesInsetShortfall
       ) {
-        shell.style.setProperty('--workspace-reserved-bottom', `${gap}px`);
-      } else {
-        shell.style.removeProperty('--workspace-reserved-bottom');
+        root.style.setProperty(
+          '--workspace-standalone-height',
+          `${expectedHeight}px`,
+        );
       }
     };
 
-    syncBottomInset();
-    window.addEventListener('resize', syncBottomInset);
-    window.addEventListener('pageshow', syncBottomInset);
+    syncStandaloneHeight();
+    window.addEventListener('resize', syncStandaloneHeight);
+    window.addEventListener('pageshow', syncStandaloneHeight);
+    window.addEventListener('orientationchange', syncStandaloneHeight);
     return () => {
-      window.removeEventListener('resize', syncBottomInset);
-      window.removeEventListener('pageshow', syncBottomInset);
+      window.removeEventListener('resize', syncStandaloneHeight);
+      window.removeEventListener('pageshow', syncStandaloneHeight);
+      window.removeEventListener('orientationchange', syncStandaloneHeight);
+      root.style.removeProperty('--workspace-standalone-height');
     };
   }, []);
 
@@ -580,7 +630,7 @@ function TaskDashboard({
   const taskList = (
     <main
       aria-labelledby="workspace-heading"
-      className="workspace-task-view workspace-scroll workspace-width flex min-w-0 scroll-pb-6 flex-col gap-4 pt-5 pb-6 sm:gap-6 sm:pt-8"
+      className="workspace-task-view workspace-scroll workspace-width flex min-w-0 scroll-pb-6 flex-col gap-4 pt-5 pb-4 sm:gap-6 sm:pt-8 sm:pb-6"
     >
       <h1
         id="workspace-heading"
@@ -593,7 +643,7 @@ function TaskDashboard({
 
       <section
         aria-labelledby="task-list-heading"
-        className="workspace-panel min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
+        className="workspace-panel flex min-w-0 grow shrink-0 basis-auto flex-col overflow-hidden rounded-2xl border bg-card shadow-xs"
       >
         <div className="workspace-list-toolbar grid gap-3 p-3.5 sm:p-5">
           <div className="workspace-list-heading flex min-h-7 flex-wrap items-center justify-between gap-2">
@@ -694,13 +744,12 @@ function TaskDashboard({
           </div>
         )}
 
-        {!list && loading && (
-          <output className="grid min-h-56 place-items-center border-t p-5 text-sm text-muted-foreground">
-            Loading tasks…
-          </output>
-        )}
-
-        <div aria-busy={loading}>
+        <div aria-busy={loading} className="flex flex-1 flex-col">
+          {!list && loading && (
+            <output className="workspace-empty-state grid min-h-56 flex-1 place-items-center border-t p-5 text-sm text-muted-foreground">
+              Loading tasks…
+            </output>
+          )}
           {!!list?.tasks.length && (
             <>
               <div
@@ -821,7 +870,7 @@ function TaskDashboard({
           )}
 
           {list && !list.tasks.length && (
-            <div className="flex min-h-64 flex-col items-center justify-center gap-2 border-t px-5 py-9 text-center sm:min-h-72">
+            <div className="workspace-empty-state flex min-h-56 flex-1 flex-col items-center justify-center gap-2 border-t px-5 py-8 text-center sm:min-h-64">
               <span className="mb-2 grid size-12 place-items-center rounded-xl bg-brand-tint text-brand-ink">
                 {filtered ? (
                   <SearchIcon aria-hidden="true" className="size-5" />
