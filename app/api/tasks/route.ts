@@ -65,7 +65,9 @@ export function GET(request: Request): Promise<Response> {
         .where(owner),
     ]);
 
-    return json({ tasks: items, counts } satisfies TaskList);
+    // An aggregate without GROUP BY always returns one row.
+    const totals = counts ?? { total: 0, pending: 0, completed: 0 };
+    return json({ tasks: items, counts: totals } satisfies TaskList);
   });
 }
 

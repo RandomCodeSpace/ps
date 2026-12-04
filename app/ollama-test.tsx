@@ -84,7 +84,7 @@ export function OllamaTest({
         results.length !== models.length ||
         !results.every(
           (result, index) =>
-            result?.model === models[index].id &&
+            result?.model === models[index]?.id &&
             typeof result.ok === 'boolean' &&
             typeof result.message === 'string',
         )
@@ -153,7 +153,7 @@ export function OllamaTest({
               {state.results.map(({ model, ok, message }, index) => (
                 <li key={model} className="rounded-lg border p-3">
                   <div className="flex items-center justify-between gap-2 font-medium">
-                    <span>{models[index].label}</span>
+                    <span>{models[index]?.label}</span>
                     <span
                       className={
                         ok
