@@ -108,6 +108,9 @@ describe('POST /api/sounding and POST /api/sounding/answer', () => {
 
     harness.clearOutbound();
     harness.setOutbound((call) => {
+      // The gap question asks deepseek; reply with no gap so only Clef matters here.
+      if (call.url === 'https://ollama.com/api/chat')
+        return { body: { message: { content: '{}' } } };
       assert.equal(call.url, 'https://ollama.com/v1/systemone');
       const body = call.json as ClefRequest;
       const answers: Record<string, unknown> = {};
@@ -136,15 +139,19 @@ describe('POST /api/sounding and POST /api/sounding/answer', () => {
       return { body: { answers } };
     });
 
+    const clefCalls = () =>
+      harness.outboundCalls.filter(
+        (c) => c.url === 'https://ollama.com/v1/systemone',
+      );
     const firstRes = await harness.request('/api/sounding', { user: USER_A });
     assert.equal(firstRes.status, 200);
     const firstData = (await firstRes.json()) as SoundingResponse;
     assert.equal(firstData.clef, 'ok');
-    assert.equal(harness.outboundCalls.length, 1);
+    assert.equal(clefCalls().length, 1);
 
-    // Finance kind and VAULT_PATTERN notes must NEVER be sent to Clef.
-    const sentText = harness.outboundCalls[0]?.bodyText ?? '';
-    assert.doesNotMatch(sentText, /budget|SIP/i);
+    // Finance kind and VAULT_PATTERN notes must NEVER be sent to any model.
+    for (const call of harness.outboundCalls)
+      assert.doesNotMatch(call.bodyText, /budget|SIP/i);
 
     // Two proposed links (devpod 0.85 and ladakh 0.72); mountain (0.4) is unlikely and omitted.
     assert.equal(firstData.links.length, 2);
@@ -156,7 +163,7 @@ describe('POST /api/sounding and POST /api/sounding/answer', () => {
     // Second call does not re-ask Clef about already-judged pairs (including unlikely ones).
     const secondRes = await harness.request('/api/sounding', { user: USER_A });
     assert.equal(secondRes.status, 200);
-    assert.equal(harness.outboundCalls.length, 1);
+    assert.equal(clefCalls().length, 1);
 
     // User B cannot accept or modify User A's link.
     const crossRes = await harness.request('/api/sounding/answer', {
