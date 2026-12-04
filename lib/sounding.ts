@@ -22,14 +22,21 @@ export const LINK_CRITERIA = {
 
 export type Link = { id: string; aId: string; bId: string; confidence: number };
 export type Deferral = { key: string; count: number; until: string };
-export type SoundingData = { links: Link[]; deferrals: Deferral[] };
+// A "what's missing?" question about one thought, written by the chat model.
+export type Gap = { thoughtId: string; question: string };
+export type SoundingData = {
+  links: Link[];
+  deferrals: Deferral[];
+  gap?: Gap | null;
+};
 
 export type Question =
   | { key: string; type: 'due'; thought: Thought }
   | { key: string; type: 'link'; link: Link; a: Thought; b: Thought }
-  | { key: string; type: 'kind'; thought: Thought };
+  | { key: string; type: 'kind'; thought: Thought }
+  | { key: string; type: 'gap'; thought: Thought; question: string };
 
-export const QUESTION_KEY = /^(due|kind|link):[0-9a-f-]{36}$/;
+export const QUESTION_KEY = /^(due|kind|link|gap):[0-9a-f-]{36}$/;
 
 // Vault notes never reach an AI model or a link proposal.
 export function isPrivate(thought: Pick<Thought, 'kind' | 'body'>): boolean {
@@ -108,6 +115,18 @@ export function buildQuestions(
     if (a && b && !isPrivate(a) && !isPrivate(b))
       links.push({ key: `link:${link.id}`, type: 'link', link, a, b });
   }
+  const gapThought = data.gap ? live.get(data.gap.thoughtId) : undefined;
+  const gaps: Question[] =
+    data.gap && gapThought && !isPrivate(gapThought)
+      ? [
+          {
+            key: `gap:${gapThought.id}`,
+            type: 'gap',
+            thought: gapThought,
+            question: data.gap.question,
+          },
+        ]
+      : [];
   const kinds: Question[] = [...live.values()]
     .filter((t) => t.kind === 'inbox')
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -116,7 +135,14 @@ export function buildQuestions(
   const deferred = new Map(data.deferrals.map((d) => [d.key, d]));
   const ask: Question[] = [];
   const stale: Question[] = [];
-  for (const question of [...due, ...links, ...kinds]) {
+  // Gap questions are not stored, so one that was set aside is rebuilt from
+  // its deferral and listed by its thought.
+  for (const d of data.deferrals) {
+    const thought = d.key.startsWith('gap:') && live.get(d.key.slice(4));
+    if (thought && d.count >= STALE_AFTER && d.key !== gaps[0]?.key)
+      stale.push({ key: d.key, type: 'gap', thought, question: '' });
+  }
+  for (const question of [...due, ...links, ...gaps, ...kinds]) {
     const deferral = deferred.get(question.key);
     if (deferral && deferral.count >= STALE_AFTER) stale.push(question);
     else if (!deferral || deferral.until <= nowIso) ask.push(question);

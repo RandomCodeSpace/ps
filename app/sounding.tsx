@@ -2,6 +2,7 @@
 
 import { XIcon } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
+import { GAP_ANSWER_MAX } from '@/lib/gap';
 import type { Link, Question } from '@/lib/sounding';
 import type { Category, Thought, ThoughtKind } from '@/lib/thoughts';
 import { kindMeta, pickable } from './kinds';
@@ -18,6 +19,7 @@ type SoundingProps = {
   onKind: (thought: Thought, kind: ThoughtKind) => void;
   onDue: (thought: Thought, choice: DueChoice) => void;
   onLink: (link: Link, accept: boolean) => void;
+  onGap: (thought: Thought, answer: string) => void;
   onLater: (key: string) => void;
   onReset: (key: string) => void;
   onClose: () => void;
@@ -126,6 +128,17 @@ function Prompt({ question }: { question: Question }) {
       </>
     );
   }
+  if (question.type === 'gap') {
+    return (
+      <>
+        <h2>
+          What’s <span>missing here?</span>
+        </h2>
+        <p className="sounding-note">{question.thought.body}</p>
+        <p className="sounding-ask">{question.question}</p>
+      </>
+    );
+  }
   return (
     <>
       <h2>
@@ -133,6 +146,42 @@ function Prompt({ question }: { question: Question }) {
       </h2>
       <p className="sounding-note">{question.thought.body}</p>
     </>
+  );
+}
+
+// A short typed answer that is added to the note the question is about.
+function GapAnswer({
+  label,
+  onAnswer,
+}: {
+  label: string;
+  onAnswer: (answer: string) => void;
+}) {
+  const [answer, setAnswer] = useState('');
+  return (
+    <form
+      className="sounding-gap"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (answer.trim()) onAnswer(answer);
+      }}
+    >
+      <input
+        value={answer}
+        maxLength={GAP_ANSWER_MAX}
+        placeholder="Type a short answer"
+        aria-label={label}
+        enterKeyHint="done"
+        onChange={(event) => setAnswer(event.target.value)}
+      />
+      <button
+        type="submit"
+        className="sounding-primary"
+        disabled={!answer.trim()}
+      >
+        Add to note
+      </button>
+    </form>
   );
 }
 
@@ -144,6 +193,7 @@ export function Sounding({
   onKind,
   onDue,
   onLink,
+  onGap,
   onLater,
   onReset,
   onClose,
@@ -207,6 +257,15 @@ export function Sounding({
                   Not related
                 </button>
               </>
+            )}
+            {question.type === 'gap' && (
+              <GapAnswer
+                label={question.question}
+                onAnswer={(answer) => {
+                  onGap(question.thought, answer);
+                  next();
+                }}
+              />
             )}
             {question.type === 'due' &&
               (

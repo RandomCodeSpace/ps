@@ -31,6 +31,7 @@ import {
 import type { Category } from '@/lib/thoughts';
 import { type Answer, applyAnswer } from '@/lib/answer-queue';
 import { SORT_CONFIDENCE } from '@/lib/clef';
+import { appendAnswer } from '@/lib/gap';
 import {
   buildQuestions,
   type Question,
@@ -326,9 +327,15 @@ export function Today({
     });
 
   // Re-read so an answer never overwrites a newer edit with Sounding's snapshot.
-  const editById = async (id: string, patch: Partial<LocalThought>) => {
+  const editById = async (
+    id: string,
+    patch:
+      | Partial<LocalThought>
+      | ((latest: LocalThought) => Partial<LocalThought>),
+  ) => {
     const latest = (await loadThoughts()).find((t) => t.id === id);
-    if (latest && !latest.deleted) await edit(latest, patch);
+    if (latest && !latest.deleted)
+      await edit(latest, typeof patch === 'function' ? patch(latest) : patch);
   };
 
   // Applied here at once and queued on the device, so an answer given offline
@@ -814,6 +821,12 @@ export function Today({
           onLink={(link, accept) =>
             answerSounding({ action: 'link', id: link.id, accept })
           }
+          onGap={(thought, answer) => {
+            setSoundingData((d) => ({ ...d, gap: null }));
+            void editById(thought.id, (latest) => ({
+              body: appendAnswer(latest.body, answer),
+            }));
+          }}
           onLater={onLater}
           onReset={(key) => answerSounding({ action: 'reset', key })}
           onClose={() => setSounding(null)}

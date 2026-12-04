@@ -2,9 +2,11 @@ import { env } from 'cloudflare:workers';
 import { and, desc, eq, gte, ne } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { categories, deferrals, links, thoughts } from '@/db/schema';
-import { callClef, readChoice } from '@/lib/clef';
+import { callChat, callClef, readChoice } from '@/lib/clef';
+import { gapCandidates, gapPrompt, readGap } from '@/lib/gap';
 import {
   candidatePairs,
+  type Gap,
   isPrivate,
   LINK_CRITERIA,
   LINK_OPTIONS,
@@ -23,24 +25,60 @@ const MAX_THOUGHTS = 60;
 
 type Db = ReturnType<typeof getDb>;
 
+// Recent thoughts an AI call may read; the caller still drops Vault-worded ones.
+function recentThoughts(db: Db, ownerId: string) {
+  const since = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
+  return db
+    .select({
+      id: thoughts.id,
+      kind: thoughts.kind,
+      body: thoughts.body,
+      doneAt: thoughts.doneAt,
+    })
+    .from(thoughts)
+    .where(
+      and(
+        eq(thoughts.ownerId, ownerId),
+        eq(thoughts.deleted, false),
+        ne(thoughts.kind, 'finance'),
+        gte(thoughts.updatedAt, since),
+      ),
+    )
+    .orderBy(desc(thoughts.updatedAt))
+    .limit(MAX_THOUGHTS);
+}
+
+// Asks the chat model for one "what's missing?" question. Vault notes are
+// never sent, and the answer must name a note that was.
+async function proposeGap(
+  db: Db,
+  ownerId: string,
+  apiKey: string,
+): Promise<Gap | null> {
+  const [recent, deferred] = await db.batch([
+    recentThoughts(db, ownerId),
+    db
+      .select({
+        key: deferrals.key,
+        count: deferrals.count,
+        until: deferrals.until,
+      })
+      .from(deferrals)
+      .where(eq(deferrals.ownerId, ownerId)),
+  ]);
+  const notes = gapCandidates(recent, deferred, new Date());
+  if (notes.length === 0) return null;
+  return readGap(
+    await callChat(apiKey, gapPrompt(notes.map((t) => t.body))),
+    notes.map((t) => t.id),
+  );
+}
+
 // Asks Clef about new candidate pairs and records every verdict, so each pair
 // costs one question ever. Vault notes are never sent.
 async function proposeLinks(db: Db, ownerId: string, apiKey: string) {
-  const since = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
   const [recent, known] = await db.batch([
-    db
-      .select({ id: thoughts.id, kind: thoughts.kind, body: thoughts.body })
-      .from(thoughts)
-      .where(
-        and(
-          eq(thoughts.ownerId, ownerId),
-          eq(thoughts.deleted, false),
-          ne(thoughts.kind, 'finance'),
-          gte(thoughts.updatedAt, since),
-        ),
-      )
-      .orderBy(desc(thoughts.updatedAt))
-      .limit(MAX_THOUGHTS),
+    recentThoughts(db, ownerId),
     db
       .select({ aId: links.aId, bId: links.bId })
       .from(links)
@@ -96,14 +134,15 @@ export function POST(request: Request): Promise<Response> {
     const db = getDb();
     const apiKey = env.OLLAMA_API_KEY;
     let clef: 'ok' | 'skipped' | 'failed' = 'skipped';
+    let gap: Gap | null = null;
     if (apiKey) {
-      try {
-        await proposeLinks(db, ownerId, apiKey);
-        clef = 'ok';
-      } catch {
-        // Links are optional; the other questions still work without Clef.
-        clef = 'failed';
-      }
+      // Both are optional; the other questions still work when Ollama fails.
+      const [linked, asked] = await Promise.allSettled([
+        proposeLinks(db, ownerId, apiKey),
+        proposeGap(db, ownerId, apiKey),
+      ]);
+      clef = linked.status === 'fulfilled' ? 'ok' : 'failed';
+      if (asked.status === 'fulfilled') gap = asked.value;
     }
 
     const [proposed, deferred, custom] = await db.batch([
@@ -132,6 +171,7 @@ export function POST(request: Request): Promise<Response> {
     return json({
       links: proposed,
       deferrals: deferred,
+      gap,
       categories: custom,
       clef,
     } satisfies SoundingData & { categories: Category[]; clef: string });
