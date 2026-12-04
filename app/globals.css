@@ -32,7 +32,7 @@ body {
   overscroll-behavior: none;
 }
 
-/* Aloft · Today. Glass over static ambient colour; live blur only on the composer. */
+/* Aloft · Today. Live glass over drifting ambient colour. */
 .aloft {
   --ink: #121824;
   --ink2: #5e6878;
@@ -94,58 +94,108 @@ html:has(.aloft) body {
   }
 }
 
-.aloft-ambient {
+/* Live ambient: two colour layers drift at different speeds. They move by
+   transform only, so the compositor animates them without repainting; the
+   mask fades both into the base colour iOS uses for the status bar, home bar
+   and keyboard surround, so the edges read as one surface. */
+.aloft-ambient,
+.sounding-ambient {
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
-  /* Top and bottom fade into the base colour iOS uses for the status bar,
-     home bar and keyboard surround, so the edges read as one surface. */
+  mask-image: linear-gradient(
+    transparent,
+    #000 6rem,
+    #000 calc(100% - 6rem),
+    transparent
+  );
+}
+
+.aloft-ambient::before,
+.aloft-ambient::after,
+.sounding-ambient::before,
+.sounding-ambient::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  animation: aloft-drift 19s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.aloft-ambient::after,
+.sounding-ambient::after {
+  animation-duration: 27s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes aloft-drift {
+  from {
+    transform: translate3d(-5%, -4%, 0) rotate(-6deg) scale(1.04);
+  }
+  to {
+    transform: translate3d(6%, 5%, 0) rotate(7deg) scale(1.16);
+  }
+}
+
+.aloft-ambient::before {
   background:
-    linear-gradient(var(--base), transparent 6rem),
-    linear-gradient(to top, var(--base), transparent 6rem),
     radial-gradient(
-      60vmax 50vmax at 92% 0%,
-      rgb(180 163 233 / 0.5),
+      60vmax 50vmax at 80% 14%,
+      rgb(180 163 233 / 0.55),
       transparent 70%
     ),
     radial-gradient(
-      55vmax 45vmax at 0% 22%,
-      rgb(140 208 241 / 0.45),
+      55vmax 45vmax at 14% 30%,
+      rgb(140 208 241 / 0.5),
+      transparent 70%
+    );
+}
+
+.aloft-ambient::after {
+  background:
+    radial-gradient(
+      70vmax 55vmax at 68% 61%,
+      rgb(254 216 194 / 0.55),
       transparent 70%
     ),
     radial-gradient(
-      70vmax 55vmax at 75% 65%,
-      rgb(254 216 194 / 0.5),
-      transparent 70%
-    ),
-    radial-gradient(
-      60vmax 45vmax at 5% 100%,
-      rgb(180 163 233 / 0.3),
+      60vmax 45vmax at 18% 86%,
+      rgb(180 163 233 / 0.35),
       transparent 70%
     );
 }
 
 @media (prefers-color-scheme: dark) {
-  .aloft-ambient {
+  .aloft-ambient::before {
     background:
-      linear-gradient(var(--base), transparent 6rem),
-      linear-gradient(to top, var(--base), transparent 6rem),
       radial-gradient(
-        70vmax 55vmax at 50% 20%,
-        rgb(31 62 134 / 0.55),
+        70vmax 55vmax at 50% 29%,
+        rgb(31 62 134 / 0.62),
         transparent 70%
       ),
       radial-gradient(
-        60vmax 50vmax at 0% 100%,
-        rgb(96 26 102 / 0.32),
-        transparent 70%
-      ),
-      radial-gradient(
-        50vmax 45vmax at 100% 80%,
-        rgb(143 155 235 / 0.16),
+        50vmax 45vmax at 86% 71%,
+        rgb(143 155 235 / 0.2),
         transparent 70%
       );
+  }
+  .aloft-ambient::after {
+    background: radial-gradient(
+      60vmax 50vmax at 14% 86%,
+      rgb(96 26 102 / 0.4),
+      transparent 70%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aloft-ambient::before,
+  .aloft-ambient::after,
+  .sounding-ambient::before,
+  .sounding-ambient::after {
+    animation: none;
   }
 }
 
@@ -214,6 +264,8 @@ html:has(.aloft) body {
 .aloft-glass {
   background: var(--glass);
   border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
   box-shadow:
     inset 0 1px 0 var(--glass-edge),
     0 12px 30px -16px rgb(30 45 90 / 0.22);
@@ -477,6 +529,23 @@ html:has(.aloft) body {
   border: 1.5px solid var(--line);
   color: var(--ink);
 }
+/* Done and delete on a Latest row. Done notes stay on the map; only delete
+   removes a note from it. */
+.aloft-acts {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.aloft-acts .aloft-check {
+  color: var(--ink3);
+}
+
+.aloft-acts .aloft-check[aria-pressed='true'] {
+  border-color: var(--primary-ink);
+  background: var(--primary-ink);
+  color: var(--on-primary);
+}
+
 .aloft-del[data-armed='true'] {
   padding: 0 0.75rem;
   background: #e8584f;
@@ -807,26 +876,27 @@ html:has(.aloft) body {
 
 .sounding-ambient {
   position: fixed;
-  inset: 0;
-  z-index: -1;
   max-width: none;
-  pointer-events: none;
+}
+
+.sounding-ambient::before {
+  background: radial-gradient(
+    70vmax 50vmax at 50% 27%,
+    rgb(143 155 235 / 0.4),
+    transparent 70%
+  );
+}
+
+.sounding-ambient::after {
   background:
-    linear-gradient(#05080f, transparent 6rem),
-    linear-gradient(to top, #05080f, transparent 6rem),
     radial-gradient(
-      70vmax 50vmax at 50% 18%,
-      rgb(143 155 235 / 0.34),
+      55vmax 45vmax at 86% 64%,
+      rgb(219 172 226 / 0.2),
       transparent 70%
     ),
     radial-gradient(
-      55vmax 45vmax at 100% 70%,
-      rgb(219 172 226 / 0.16),
-      transparent 70%
-    ),
-    radial-gradient(
-      50vmax 40vmax at 0% 95%,
-      rgb(254 216 194 / 0.1),
+      50vmax 40vmax at 14% 82%,
+      rgb(254 216 194 / 0.13),
       transparent 70%
     );
 }

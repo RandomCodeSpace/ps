@@ -727,31 +727,46 @@ export function Today({
                         {t.dirty ? ' · on phone' : ''}
                       </small>
                     </p>
-                    <button
-                      type="button"
-                      className="aloft-del"
-                      data-armed={armed === t.id}
-                      aria-label={
-                        armed === t.id ? 'Confirm delete' : `Delete: ${t.body}`
-                      }
-                      onBlur={() => setArmed(null)}
-                      onClick={() => {
-                        if (armed !== t.id) return setArmed(t.id);
-                        setArmed(null);
-                        void edit(t, {
-                          deleted: true,
-                          body: '',
-                          dueAt: null,
-                          doneAt: null,
-                        });
-                      }}
-                    >
-                      {armed === t.id ? (
-                        'Delete'
-                      ) : (
-                        <XIcon size={14} strokeWidth={1.75} />
-                      )}
-                    </button>
+                    <span className="aloft-acts">
+                      <button
+                        type="button"
+                        className="aloft-check"
+                        aria-pressed={Boolean(t.doneAt)}
+                        aria-label={`Done: ${t.body}`}
+                        onClick={() =>
+                          void edit(t, { doneAt: t.doneAt ? null : stamp() })
+                        }
+                      >
+                        <CheckIcon size={14} strokeWidth={2} />
+                      </button>
+                      <button
+                        type="button"
+                        className="aloft-del"
+                        data-armed={armed === t.id}
+                        aria-label={
+                          armed === t.id
+                            ? 'Confirm delete'
+                            : `Delete: ${t.body}`
+                        }
+                        onBlur={() => setArmed(null)}
+                        onClick={() => {
+                          if (armed !== t.id) return setArmed(t.id);
+                          setArmed(null);
+                          void edit(t, {
+                            deleted: true,
+                            body: '',
+                            dueAt: null,
+                            doneAt: null,
+                          });
+                        }}
+                      >
+                        {armed === t.id ? (
+                          'Delete'
+                        ) : (
+                          <XIcon size={14} strokeWidth={1.75} />
+                        )}
+                      </button>
+                    </span>
                     <SourceCard source={sources.get(t.id)} />
                   </li>
                 ))}
