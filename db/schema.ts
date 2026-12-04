@@ -11,7 +11,6 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../lib/tasks';
 import { LINK_STATUSES } from '../lib/sounding';
-import { THOUGHT_KINDS } from '../lib/thoughts';
 
 export const tasks = sqliteTable(
   'tasks',
@@ -51,7 +50,8 @@ export const thoughts = sqliteTable(
   {
     id: text('id').primaryKey().notNull(),
     ownerId: text('owner_id').notNull(),
-    kind: text('kind', { enum: THOUGHT_KINDS }).notNull().default('inbox'),
+    // A built-in kind or a slug from `categories`.
+    kind: text('kind').notNull().default('inbox'),
     body: text('body').notNull(),
     dueAt: text('due_at'),
     doneAt: text('done_at'),
@@ -65,12 +65,6 @@ export const thoughts = sqliteTable(
     index('thoughts_owner_synced_at_idx').on(
       thought.ownerId,
       thought.syncedAt,
-    ),
-    check(
-      'thoughts_kind_check',
-      sql.raw(
-        `kind in (${THOUGHT_KINDS.map((kind) => `'${kind}'`).join(', ')})`,
-      ),
     ),
   ],
 );
@@ -111,4 +105,16 @@ export const deferrals = sqliteTable(
     updatedAt: text('updated_at').notNull(),
   },
   (deferral) => [primaryKey({ columns: [deferral.ownerId, deferral.key] })],
+);
+
+// Categories the user added on top of the built-in kinds; Clef sorts into these too.
+export const categories = sqliteTable(
+  'categories',
+  {
+    ownerId: text('owner_id').notNull(),
+    slug: text('slug').notNull(),
+    label: text('label').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (category) => [primaryKey({ columns: [category.ownerId, category.slug] })],
 );

@@ -1,4 +1,17 @@
-import type { ThoughtKind } from './thoughts';
+// .ts extension so Node's test runner can resolve it without a bundler.
+import {
+  type Category,
+  CATEGORY_LABEL_MAX,
+  categorySlug,
+  KIND_SLUG,
+  type ThoughtKind,
+} from './thoughts.ts';
+
+// Top-option probability needed before a thought is re-kinded, or a
+// suggested category is created.
+export const SORT_CONFIDENCE = 0.6;
+// Option ids for suggested new categories; `_` never starts a real slug.
+export const NEW_OPTION = '_new';
 
 // Options offered to Clef when sorting; finance never goes to AI.
 export const SORT_CRITERIA = {
@@ -10,7 +23,100 @@ export const SORT_CRITERIA = {
   work: 'Daily work log',
   trip: 'Travel plans',
 } satisfies Partial<Record<ThoughtKind, string>>;
-const SORT_KINDS = Object.keys(SORT_CRITERIA) as (keyof typeof SORT_CRITERIA)[];
+const SORT_KINDS: readonly string[] = Object.keys(SORT_CRITERIA);
+
+// Built-in options plus the user's own categories.
+export function sortCriteria(custom: Category[]): Record<string, string> {
+  return {
+    ...SORT_CRITERIA,
+    ...Object.fromEntries(
+      custom.map((c) => [c.slug, `Notes about ${c.label}`]),
+    ),
+  };
+}
+
+export function categoryNames(custom: Category[]): string[] {
+  return [
+    ...SORT_KINDS.map((k) => k[0]?.toUpperCase() + k.slice(1)),
+    ...custom.map((c) => c.label),
+  ];
+}
+
+// Asks the chat model for category names per note, reusing existing ones.
+export function suggestionPrompt(notes: string[], existing: string[]): string {
+  return [
+    'You file short personal notes into categories.',
+    `Existing categories: ${existing.join(', ')}.`,
+    'For each note, give up to 2 category names (1 or 2 words, Title Case).',
+    'Reuse an existing category when one fits; otherwise propose a new, general one.',
+    'Notes:',
+    ...notes.map((note, i) => `t${i}: ${note.replace(/\s+/g, ' ')}`),
+    'Reply with JSON only, like {"t0": ["Name"], "t1": ["Name", "Other"]}.',
+  ].join('\n');
+}
+
+// Reads the model's untrusted reply into labels per note; malformed parts
+// are dropped rather than trusted.
+export function readSuggestions(text: string, count: number): string[][] {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  let parsed: unknown = null;
+  if (start !== -1 && end > start) {
+    try {
+      parsed = JSON.parse(text.slice(start, end + 1));
+    } catch {
+      parsed = null;
+    }
+  }
+  return Array.from({ length: count }, (_, i) => {
+    const list = field(parsed, `t${i}`);
+    if (!Array.isArray(list)) return [];
+    const labels = list
+      .filter((x): x is string => typeof x === 'string')
+      .map((x) => x.trim().replace(/\s+/g, ' '))
+      .filter(
+        (x) =>
+          x.length > 0 &&
+          x.length <= CATEGORY_LABEL_MAX &&
+          KIND_SLUG.test(categorySlug(x)),
+      );
+    // First spelling of each name wins.
+    const seen = new Set<string>();
+    return labels
+      .filter((x) => !seen.has(categorySlug(x)) && seen.add(categorySlug(x)))
+      .slice(0, 2);
+  });
+}
+
+// One deepseek chat turn; returns the reply text or throws.
+export async function callChat(
+  apiKey: string,
+  prompt: string,
+): Promise<string> {
+  const response = await fetch('https://ollama.com/api/chat', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'deepseek-v4.1-flash:1017',
+      messages: [{ role: 'user', content: prompt }],
+      stream: false,
+      think: false,
+      options: { num_predict: 800, temperature: 0 },
+    }),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error('Chat request failed.');
+  }
+  const content = field(field(await response.json(), 'message'), 'content');
+  if (typeof content !== 'string') throw new Error('Chat reply was empty.');
+  return content;
+}
 
 function field(value: unknown, key: string): unknown {
   return value && typeof value === 'object'
@@ -75,7 +181,8 @@ export function readChoice<K extends string>(
 export function readSortAnswer(
   data: unknown,
   key: string,
+  options: readonly string[] = SORT_KINDS,
 ): { kind: ThoughtKind; confidence: number } | null {
-  const best = readChoice(data, key, SORT_KINDS);
+  const best = readChoice(data, key, options);
   return best && { kind: best.option, confidence: best.probability };
 }

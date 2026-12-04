@@ -3,8 +3,9 @@
 import { XIcon } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import type { Link, Question } from '@/lib/sounding';
-import type { Thought, ThoughtKind } from '@/lib/thoughts';
-import { KINDS, PICKABLE } from './kinds';
+import type { Category, Thought, ThoughtKind } from '@/lib/thoughts';
+import { kindMeta, pickable } from './kinds';
+import { NewCategory } from './new-category';
 
 export type DueChoice = 'done' | 'tomorrow' | 'drop';
 
@@ -12,6 +13,8 @@ type SoundingProps = {
   // Snapshot taken when Sounding opened, so answering does not reshuffle it.
   questions: Question[];
   stale: Question[];
+  categories: Category[];
+  onCreateCategory: (label: string) => Promise<Category | string>;
   onKind: (thought: Thought, kind: ThoughtKind) => void;
   onDue: (thought: Thought, choice: DueChoice) => void;
   onLink: (link: Link, accept: boolean) => void;
@@ -136,6 +139,8 @@ function Prompt({ question }: { question: Question }) {
 export function Sounding({
   questions,
   stale,
+  categories,
+  onCreateCategory,
   onKind,
   onDue,
   onLink,
@@ -224,20 +229,33 @@ export function Sounding({
                 </button>
               ))}
             {question.type === 'kind' &&
-              PICKABLE.map((kind) => (
+              pickable(categories).map((kind) => (
                 <button
                   key={kind}
                   type="button"
-                  style={{ '--k': KINDS[kind].color } as CSSProperties}
+                  style={
+                    { '--k': kindMeta(kind, categories).color } as CSSProperties
+                  }
                   onClick={() => {
                     onKind(question.thought, kind);
                     next();
                   }}
                 >
                   <i />
-                  {KINDS[kind].label}
+                  {kindMeta(kind, categories).label}
                 </button>
               ))}
+            {question.type === 'kind' && (
+              <NewCategory
+                onCreate={async (label) => {
+                  const result = await onCreateCategory(label);
+                  if (typeof result === 'string') return result;
+                  onKind(question.thought, result.slug);
+                  next();
+                  return null;
+                }}
+              />
+            )}
           </div>
           <div className="sounding-later aloft-mono">
             <button

@@ -1,7 +1,26 @@
 import { env } from 'cloudflare:workers';
 import type { SortResult } from '@/app/thought-sort';
-import { callClef, readSortAnswer, SORT_CRITERIA } from '@/lib/clef';
-import { THOUGHT_BODY_MAX_LENGTH, VAULT_PATTERN } from '@/lib/thoughts';
+import { eq } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { categories } from '@/db/schema';
+import {
+  callChat,
+  callClef,
+  categoryNames,
+  NEW_OPTION,
+  readSortAnswer,
+  readSuggestions,
+  SORT_CONFIDENCE,
+  sortCriteria,
+  suggestionPrompt,
+} from '@/lib/clef';
+import {
+  type Category,
+  categorySlug,
+  THOUGHT_BODY_MAX_LENGTH,
+  RESERVED_SLUGS,
+  VAULT_PATTERN,
+} from '@/lib/thoughts';
 import { apiError, json } from '../../response';
 import {
   invalidInput,
@@ -76,19 +95,55 @@ function upstreamFailed(): never {
   );
 }
 
-async function askClef(thoughts: Thought[], key: string) {
+type Suggestion = { slug: string; label: string };
+
+// deepseek names categories (new ones included), then Clef chooses among the
+// existing categories plus those names. A chosen new name becomes a category.
+async function sortWithClef(
+  thoughts: Thought[],
+  key: string,
+  custom: Category[],
+): Promise<{ results: SortResult[]; created: Category[] }> {
+  const base = sortCriteria(custom);
+  let suggested: string[][] = [];
+  try {
+    const reply = await callChat(
+      key,
+      suggestionPrompt(
+        thoughts.map((t) => t.body),
+        categoryNames(custom),
+      ),
+    );
+    suggested = readSuggestions(reply, thoughts.length);
+  } catch {
+    // Suggestions are optional; Clef still sorts into existing categories.
+  }
+
+  const reserved = new Set([...Object.keys(base), ...RESERVED_SLUGS]);
+  const fresh: Suggestion[][] = thoughts.map((_, i) =>
+    (suggested[i] ?? [])
+      .map((label) => ({ slug: categorySlug(label), label }))
+      .filter((s) => !reserved.has(s.slug)),
+  );
+  const criteria = fresh.map((list) => ({
+    ...base,
+    ...Object.fromEntries(
+      list.map((s, j) => [`${NEW_OPTION}${j}`, `Notes about ${s.label}`]),
+    ),
+  }));
+
   let data: unknown;
   try {
     data = await callClef(
       key,
-      Object.fromEntries(thoughts.map((t, index) => [`t${index}`, t.body])),
+      Object.fromEntries(thoughts.map((t, i) => [`t${i}`, t.body])),
       Object.fromEntries(
-        thoughts.map((_, index) => [
-          `t${index}`,
+        thoughts.map((_, i) => [
+          `t${i}`,
           {
             type: 'choice',
-            instructions: `Which kind of personal note is the "t${index}" entry?`,
-            criteria: SORT_CRITERIA,
+            instructions: `Which category fits the "t${i}" note best?`,
+            criteria: criteria[i] ?? base,
           },
         ]),
       ),
@@ -97,19 +152,43 @@ async function askClef(thoughts: Thought[], key: string) {
     upstreamFailed();
   }
 
-  return thoughts.map((thought, index): SortResult => {
-    const best = readSortAnswer(data, `t${index}`);
+  const created = new Map<string, Category>();
+  const results = thoughts.map((thought, i): SortResult => {
+    const best = readSortAnswer(
+      data,
+      `t${i}`,
+      Object.keys(criteria[i] ?? base),
+    );
     if (!best) upstreamFailed();
-    return { id: thought.id, ...best, source: 'clef' };
+    if (!best.kind.startsWith(NEW_OPTION))
+      return { id: thought.id, ...best, source: 'clef' };
+    const pick = fresh[i]?.[Number(best.kind.slice(NEW_OPTION.length))];
+    // A new category is only created when Clef is confident enough to use it.
+    if (!pick || best.confidence < SORT_CONFIDENCE)
+      return { id: thought.id, kind: 'inbox', confidence: 0, source: 'clef' };
+    created.set(pick.slug, pick);
+    return {
+      id: thought.id,
+      kind: pick.slug,
+      confidence: best.confidence,
+      source: 'clef',
+    };
   });
+  return { results, created: [...created.values()] };
 }
 
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async () => {
+  return withTaskUser(request, async (ownerId) => {
     const thoughts = readThoughts(await readJson(request, 131_072));
     const remote = thoughts.filter(
       (thought) => !VAULT_PATTERN.test(thought.body),
     );
+    const db = getDb();
+    const owned = eq(categories.ownerId, ownerId);
+    let custom: Category[] = await db
+      .select({ slug: categories.slug, label: categories.label })
+      .from(categories)
+      .where(owned);
 
     let sorted: SortResult[] = [];
     if (remote.length > 0) {
@@ -121,7 +200,18 @@ export function POST(request: Request): Promise<Response> {
           'The Ollama connection is unavailable.',
         );
       }
-      sorted = await askClef(remote, key);
+      const outcome = await sortWithClef(remote, key, custom);
+      sorted = outcome.results;
+      if (outcome.created.length > 0) {
+        const now = new Date().toISOString();
+        await db
+          .insert(categories)
+          .values(
+            outcome.created.map((c) => ({ ...c, ownerId, createdAt: now })),
+          )
+          .onConflictDoNothing();
+        custom = [...custom, ...outcome.created];
+      }
     }
 
     const byId = new Map(sorted.map((result) => [result.id, result]));
@@ -134,6 +224,6 @@ export function POST(request: Request): Promise<Response> {
           source: 'local',
         },
     );
-    return json({ results });
+    return json({ results, categories: custom });
   });
 }

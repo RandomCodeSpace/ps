@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { and, desc, eq, gte, ne } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { deferrals, links, thoughts } from '@/db/schema';
+import { categories, deferrals, links, thoughts } from '@/db/schema';
 import { callClef, readChoice } from '@/lib/clef';
 import {
   candidatePairs,
@@ -12,6 +12,7 @@ import {
   pairKey,
   type SoundingData,
 } from '@/lib/sounding';
+import type { Category } from '@/lib/thoughts';
 import { json } from '../response';
 import { withTaskUser } from '../tasks/task-route';
 
@@ -105,7 +106,7 @@ export function POST(request: Request): Promise<Response> {
       }
     }
 
-    const [proposed, deferred] = await db.batch([
+    const [proposed, deferred, custom] = await db.batch([
       db
         .select({
           id: links.id,
@@ -123,11 +124,16 @@ export function POST(request: Request): Promise<Response> {
         })
         .from(deferrals)
         .where(eq(deferrals.ownerId, ownerId)),
+      db
+        .select({ slug: categories.slug, label: categories.label })
+        .from(categories)
+        .where(eq(categories.ownerId, ownerId)),
     ]);
     return json({
       links: proposed,
       deferrals: deferred,
+      categories: custom,
       clef,
-    } satisfies SoundingData & { clef: string });
+    } satisfies SoundingData & { categories: Category[]; clef: string });
   });
 }

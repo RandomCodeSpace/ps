@@ -26,6 +26,8 @@ import {
   type ThoughtKind,
   VAULT_PATTERN,
 } from '@/lib/thoughts';
+import type { Category } from '@/lib/thoughts';
+import { SORT_CONFIDENCE } from '@/lib/clef';
 import {
   buildQuestions,
   type Link as SoundingLink,
@@ -41,14 +43,13 @@ import {
   syncThoughts,
 } from './thought-store';
 import { sortThoughts } from './thought-sort';
-import { KINDS, PICKABLE } from './kinds';
+import { kindMeta, pickable } from './kinds';
+import { NewCategory } from './new-category';
 import { type DueChoice, Sounding } from './sounding';
 import { WorkspaceUpdate } from './workspace-update';
 
 const SOUNDING_DAY = 'aloft-sounding-day';
 
-// Clef's top-option probability needed before an unsorted thought is re-kinded.
-const SORT_CONFIDENCE = 0.6;
 const STATUS_TEXT: Record<SyncStatus | 'syncing', string> = {
   syncing: 'Syncing',
   synced: 'Synced',
@@ -146,6 +147,7 @@ export function Today({
     deferrals: [],
   });
   const [sounding, setSounding] = useState<Question[] | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const soundingFetched = useRef(false);
 
   // Once per session: Clef proposes links, then Sounding opens by itself on
@@ -158,11 +160,15 @@ export function Today({
         redirect: 'error',
       });
       if (!response.ok) return;
-      data = (await response.json()) as SoundingData;
+      data = (await response.json()) as SoundingData & {
+        categories?: Category[];
+      };
     } catch {
       return;
     }
     setSoundingData(data);
+    if ('categories' in data && Array.isArray(data.categories))
+      setCategories(data.categories);
     const { ask } = buildQuestions(await loadThoughts(), data, new Date());
     const day = new Date().toDateString();
     let seen: string | null = null;
@@ -193,9 +199,11 @@ export function Today({
     if (batch.length === 0) return;
     for (const t of batch) attempted.current.add(t.id);
     try {
-      const results = await sortThoughts(
+      const { results, categories: latest } = await sortThoughts(
         batch.map(({ id, body }) => ({ id, body })),
       );
+      // Clef may have created categories while sorting.
+      setCategories(latest);
       const current = new Map((await loadThoughts()).map((t) => [t.id, t]));
       let changed = false;
       for (const result of results) {
@@ -352,6 +360,28 @@ export function Today({
       ...d,
       deferrals: d.deferrals.filter((x) => x.key !== key),
     }));
+  }
+
+  async function createCategory(label: string): Promise<Category | string> {
+    try {
+      const response = await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        redirect: 'error',
+        body: JSON.stringify({ label }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        category?: Category;
+        categories?: Category[];
+        error?: { message?: string };
+      } | null;
+      if (!response.ok || !data?.category)
+        return data?.error?.message ?? 'Could not add that category.';
+      setCategories(data.categories ?? []);
+      return data.category;
+    } catch {
+      return 'Adding a category needs a connection.';
+    }
   }
 
   const suggestedKind: ThoughtKind =
@@ -540,14 +570,14 @@ export function Today({
                 onClick={() => setFilter(filter === k ? null : k)}
                 style={
                   {
-                    '--k': KINDS[k].color,
+                    '--k': kindMeta(k, categories).color,
                     '--r': `${((index % 5) - 2) * 2.5}deg`,
                   } as CSSProperties
                 }
               >
                 <span>
                   {k === 'finance' && <LockIcon size={11} strokeWidth={1.75} />}
-                  {KINDS[k].label}
+                  {kindMeta(k, categories).label}
                 </span>
                 <small className="aloft-mono">{n}</small>
                 <i />
@@ -616,7 +646,7 @@ export function Today({
         {view && (
           <section className="aloft-card aloft-glass" aria-label="Thoughts">
             <h2 className="aloft-mono aloft-muted">
-              {filter ? KINDS[filter].label : 'Latest'}
+              {filter ? kindMeta(filter, categories).label : 'Latest'}
               {filter && (
                 <button type="button" onClick={() => setFilter(null)}>
                   Show all
@@ -642,8 +672,12 @@ export function Today({
                     <p>
                       {t.body}
                       <small>
-                        <i style={{ background: KINDS[t.kind].color }} />
-                        {KINDS[t.kind].label}
+                        <i
+                          style={{
+                            background: kindMeta(t.kind, categories).color,
+                          }}
+                        />
+                        {kindMeta(t.kind, categories).label}
                         {t.dirty ? ' · on phone' : ''}
                       </small>
                     </p>
@@ -686,7 +720,7 @@ export function Today({
           aria-label="Kind"
           data-show={draft.length > 0 || kind !== null}
         >
-          {PICKABLE.map((k) => (
+          {pickable(categories).map((k) => (
             <button
               key={k}
               type="button"
@@ -694,12 +728,20 @@ export function Today({
               // Keep the textarea focused so the keyboard stays up.
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => pickKind(k)}
-              style={{ '--k': KINDS[k].color } as CSSProperties}
+              style={{ '--k': kindMeta(k, categories).color } as CSSProperties}
             >
               <i />
-              {KINDS[k].label}
+              {kindMeta(k, categories).label}
             </button>
           ))}
+          <NewCategory
+            onCreate={async (label) => {
+              const result = await createCategory(label);
+              if (typeof result === 'string') return result;
+              setKind(result.slug);
+              return null;
+            }}
+          />
         </fieldset>
         {suggestedKind === 'reminder' && (
           <label className="aloft-due">
@@ -748,6 +790,8 @@ export function Today({
         <Sounding
           questions={sounding}
           stale={soundingQuestions.stale}
+          categories={categories}
+          onCreateCategory={createCategory}
           onKind={(thought, k) => void editById(thought.id, { kind: k })}
           onDue={onDue}
           onLink={onLink}

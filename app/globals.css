@@ -389,7 +389,11 @@ body {
     --ink2: #9aa3b5;
     --ink3: #6e768a;
     --base: #05080f;
-    --glass: linear-gradient(180deg, rgb(255 255 255 / 0.085), rgb(255 255 255 / 0.035));
+    --glass: linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.085),
+      rgb(255 255 255 / 0.035)
+    );
     --glass-edge: rgb(255 255 255 / 0.09);
     --line: rgb(255 255 255 / 0.07);
     --soft: rgb(255 255 255 / 0.07);
@@ -424,10 +428,26 @@ html:has(.aloft) body {
   background:
     linear-gradient(var(--base), transparent 6rem),
     linear-gradient(to top, var(--base), transparent 6rem),
-    radial-gradient(60vmax 50vmax at 92% 0%, rgb(180 163 233 / 0.5), transparent 70%),
-    radial-gradient(55vmax 45vmax at 0% 22%, rgb(140 208 241 / 0.45), transparent 70%),
-    radial-gradient(70vmax 55vmax at 75% 65%, rgb(254 216 194 / 0.5), transparent 70%),
-    radial-gradient(60vmax 45vmax at 5% 100%, rgb(180 163 233 / 0.3), transparent 70%);
+    radial-gradient(
+      60vmax 50vmax at 92% 0%,
+      rgb(180 163 233 / 0.5),
+      transparent 70%
+    ),
+    radial-gradient(
+      55vmax 45vmax at 0% 22%,
+      rgb(140 208 241 / 0.45),
+      transparent 70%
+    ),
+    radial-gradient(
+      70vmax 55vmax at 75% 65%,
+      rgb(254 216 194 / 0.5),
+      transparent 70%
+    ),
+    radial-gradient(
+      60vmax 45vmax at 5% 100%,
+      rgb(180 163 233 / 0.3),
+      transparent 70%
+    );
 }
 
 @media (prefers-color-scheme: dark) {
@@ -435,9 +455,21 @@ html:has(.aloft) body {
     background:
       linear-gradient(var(--base), transparent 6rem),
       linear-gradient(to top, var(--base), transparent 6rem),
-      radial-gradient(70vmax 55vmax at 50% 20%, rgb(31 62 134 / 0.55), transparent 70%),
-      radial-gradient(60vmax 50vmax at 0% 100%, rgb(96 26 102 / 0.32), transparent 70%),
-      radial-gradient(50vmax 45vmax at 100% 80%, rgb(143 155 235 / 0.16), transparent 70%);
+      radial-gradient(
+        70vmax 55vmax at 50% 20%,
+        rgb(31 62 134 / 0.55),
+        transparent 70%
+      ),
+      radial-gradient(
+        60vmax 50vmax at 0% 100%,
+        rgb(96 26 102 / 0.32),
+        transparent 70%
+      ),
+      radial-gradient(
+        50vmax 45vmax at 100% 80%,
+        rgb(143 155 235 / 0.16),
+        transparent 70%
+      );
   }
 }
 
@@ -445,10 +477,8 @@ html:has(.aloft) body {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding:
-    calc(var(--workspace-safe-top) + 0.75rem)
-    calc(var(--workspace-safe-right) + 1rem)
-    1.5rem
+  padding: calc(var(--workspace-safe-top) + 0.75rem)
+    calc(var(--workspace-safe-right) + 1rem) 1.5rem
     calc(var(--workspace-safe-left) + 1rem);
 }
 
@@ -467,13 +497,19 @@ html:has(.aloft) body {
   text-transform: uppercase;
 }
 
-.aloft-muted { color: var(--ink2); }
-.aloft-sp { flex: 1; }
+.aloft-muted {
+  color: var(--ink2);
+}
+.aloft-sp {
+  flex: 1;
+}
 
 .aloft-glass {
   background: var(--glass);
   border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 var(--glass-edge), 0 12px 30px -16px rgb(30 45 90 / 0.22);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    0 12px 30px -16px rgb(30 45 90 / 0.22);
 }
 
 .aloft-top {
@@ -504,7 +540,9 @@ html:has(.aloft) body {
   white-space: nowrap;
 }
 
-.aloft-status { font-size: 0.625rem; }
+.aloft-status {
+  font-size: 0.625rem;
+}
 
 .aloft-status i {
   width: 0.375rem;
@@ -513,8 +551,12 @@ html:has(.aloft) body {
   background: #e8584f;
 }
 
-.aloft-status i[data-state='synced'] { background: #3fb67c; }
-.aloft-status i[data-state='syncing'] { background: #8f9beb; }
+.aloft-status i[data-state='synced'] {
+  background: #3fb67c;
+}
+.aloft-status i[data-state='syncing'] {
+  background: #8f9beb;
+}
 
 .aloft-alert {
   margin-top: 0.75rem;
@@ -525,7 +567,9 @@ html:has(.aloft) body {
   font-size: 0.875rem;
 }
 
-.aloft-hello { margin-top: 1.25rem; }
+.aloft-hello {
+  margin-top: 1.25rem;
+}
 
 .aloft-hello h1 {
   margin: 0;
@@ -593,15 +637,26 @@ html:has(.aloft) body {
   border: 1px solid var(--glass-edge);
   box-shadow: 0 8px 18px -10px rgb(30 45 90 / 0.35);
   color: var(--ink);
-  font: 600 0.75rem var(--font-geist-sans), system-ui;
+  font:
+    600 0.75rem var(--font-geist-sans),
+    system-ui;
   text-align: left;
   scroll-snap-align: start;
   rotate: var(--r);
-  transition: rotate 320ms var(--ease), translate 320ms var(--ease);
+  transition:
+    rotate 320ms var(--ease),
+    translate 320ms var(--ease);
 }
 
-.aloft-fan button > span { display: inline-flex; align-items: center; gap: 0.25rem; }
-.aloft-fan button small { color: var(--ink2); font-size: 0.625rem; }
+.aloft-fan button > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.aloft-fan button small {
+  color: var(--ink2);
+  font-size: 0.625rem;
+}
 
 .aloft-fan button i,
 .aloft-kinds button i {
@@ -611,7 +666,11 @@ html:has(.aloft) body {
   background: var(--k);
 }
 
-.aloft-fan button i { position: absolute; top: 0.55rem; right: 0.55rem; }
+.aloft-fan button i {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+}
 
 .aloft-fan button[aria-pressed='true'] {
   rotate: 0deg;
@@ -637,7 +696,11 @@ html:has(.aloft) body {
   text-decoration: underline;
 }
 
-.aloft-card ul { margin: 0; padding: 0; list-style: none; }
+.aloft-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 
 .aloft-row {
   display: grid;
@@ -648,7 +711,9 @@ html:has(.aloft) body {
   border-top: 1px solid var(--line);
 }
 
-.aloft-row:first-child { border-top: 0; }
+.aloft-row:first-child {
+  border-top: 0;
+}
 
 .aloft-time {
   padding-top: 0.15rem;
@@ -680,7 +745,10 @@ html:has(.aloft) body {
   border-radius: 999px;
 }
 
-.aloft-row[data-done='true'] p { color: var(--ink3); text-decoration: line-through; }
+.aloft-row[data-done='true'] p {
+  color: var(--ink3);
+  text-decoration: line-through;
+}
 
 .aloft-check,
 .aloft-del {
@@ -690,12 +758,23 @@ html:has(.aloft) body {
   height: 2.25rem;
   border-radius: 999px;
   color: var(--ink2);
-  font: 500 0.75rem var(--font-geist-sans), system-ui;
-  transition: background 200ms var(--ease), color 200ms var(--ease);
+  font:
+    500 0.75rem var(--font-geist-sans),
+    system-ui;
+  transition:
+    background 200ms var(--ease),
+    color 200ms var(--ease);
 }
 
-.aloft-check { border: 1.5px solid var(--line); color: var(--ink); }
-.aloft-del[data-armed='true'] { padding: 0 0.75rem; background: #e8584f; color: #fff; }
+.aloft-check {
+  border: 1.5px solid var(--line);
+  color: var(--ink);
+}
+.aloft-del[data-armed='true'] {
+  padding: 0 0.75rem;
+  background: #e8584f;
+  color: #fff;
+}
 
 .aloft-empty {
   margin: 0.5rem 0 1rem;
@@ -703,18 +782,21 @@ html:has(.aloft) body {
   font-size: 0.875rem;
 }
 
-.aloft-enter { animation: aloft-in 320ms var(--ease) both; }
+.aloft-enter {
+  animation: aloft-in 320ms var(--ease) both;
+}
 
 @keyframes aloft-in {
-  from { transform: translateY(6px); opacity: 0.4; }
+  from {
+    transform: translateY(6px);
+    opacity: 0.4;
+  }
 }
 
 .aloft-composer {
   display: grid;
   gap: 0.5rem;
-  padding:
-    0.5rem
-    calc(var(--workspace-safe-right) + 0.875rem)
+  padding: 0.5rem calc(var(--workspace-safe-right) + 0.875rem)
     max(0.875rem, var(--workspace-safe-bottom))
     calc(var(--workspace-safe-left) + 0.875rem);
 }
@@ -751,7 +833,9 @@ html:has(.aloft) body {
   background: var(--glass);
   border: 1px solid var(--glass-edge);
   color: var(--ink);
-  font: 500 0.8125rem var(--font-geist-sans), system-ui;
+  font:
+    500 0.8125rem var(--font-geist-sans),
+    system-ui;
 }
 
 .aloft-kinds button[aria-pressed='true'] {
@@ -770,7 +854,9 @@ html:has(.aloft) body {
   font-size: 0.6875rem;
 }
 
-.aloft-vault { color: #c2610f; }
+.aloft-vault {
+  color: #c2610f;
+}
 
 .aloft-due input {
   flex: 1;
@@ -791,7 +877,9 @@ html:has(.aloft) body {
   border-radius: 1.75rem;
   background: rgb(255 255 255 / 0.7);
   border: 1px solid rgb(255 255 255 / 0.95);
-  box-shadow: inset 0 1px 0 #fff, 0 12px 28px -14px rgb(30 45 90 / 0.35);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 12px 28px -14px rgb(30 45 90 / 0.35);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
@@ -802,7 +890,9 @@ html:has(.aloft) body {
     border-color: rgb(255 255 255 / 0.12);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
   }
-  .aloft-vault { color: #fdac62; }
+  .aloft-vault {
+    color: #fdac62;
+  }
 }
 
 .aloft-bar textarea {
@@ -815,15 +905,28 @@ html:has(.aloft) body {
   outline: 0;
   background: transparent;
   color: var(--ink);
-  font: 400 1rem/1.4 var(--font-geist-sans), system-ui;
+  font:
+    400 1rem/1.4 var(--font-geist-sans),
+    system-ui;
 }
 
-.aloft-bar textarea::placeholder { color: var(--ink3); }
+.aloft-bar textarea::placeholder {
+  color: var(--ink3);
+}
 
 .aloft-orb {
   border-radius: 999px;
-  background: radial-gradient(circle at 34% 28%, #fff 0, #d9d3f6 10%, #8f9beb 34%, #1f3e86 72%, #031a51 100%);
-  box-shadow: inset 0 -6px 12px rgb(3 26 81 / 0.5), 0 6px 16px -6px rgb(31 62 134 / 0.6);
+  background: radial-gradient(
+    circle at 34% 28%,
+    #fff 0,
+    #d9d3f6 10%,
+    #8f9beb 34%,
+    #1f3e86 72%,
+    #031a51 100%
+  );
+  box-shadow:
+    inset 0 -6px 12px rgb(3 26 81 / 0.5),
+    0 6px 16px -6px rgb(31 62 134 / 0.6);
 }
 
 .aloft-send {
@@ -833,11 +936,17 @@ html:has(.aloft) body {
   width: 2.75rem;
   height: 2.75rem;
   color: #fff;
-  transition: opacity 200ms var(--ease), scale 200ms var(--ease);
+  transition:
+    opacity 200ms var(--ease),
+    scale 200ms var(--ease);
 }
 
-.aloft-send:disabled { opacity: 0.45; }
-.aloft-send:not(:disabled):active { scale: 0.94; }
+.aloft-send:disabled {
+  opacity: 0.45;
+}
+.aloft-send:not(:disabled):active {
+  scale: 0.94;
+}
 
 .aloft-signin {
   display: grid;
@@ -848,9 +957,19 @@ html:has(.aloft) body {
   text-align: center;
 }
 
-.aloft-signin h1 { margin: 0.5rem 0 0; font: 500 2.25rem var(--display); letter-spacing: -0.02em; }
-.aloft-signin p { margin: 0; color: var(--ink2); }
-.aloft-orb-lg { width: 5rem; height: 5rem; }
+.aloft-signin h1 {
+  margin: 0.5rem 0 0;
+  font: 500 2.25rem var(--display);
+  letter-spacing: -0.02em;
+}
+.aloft-signin p {
+  margin: 0;
+  color: var(--ink2);
+}
+.aloft-orb-lg {
+  width: 5rem;
+  height: 5rem;
+}
 
 .aloft-primary {
   margin-top: 0.75rem;
@@ -859,6 +978,45 @@ html:has(.aloft) body {
   background: var(--primary-ink);
   color: var(--on-primary);
   font-weight: 500;
+}
+
+/* "+ New" category chip and its inline field */
+.aloft-kinds .aloft-new,
+.sounding-choices .aloft-new {
+  border-style: dashed;
+}
+
+.aloft-new-form {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.aloft-new-form input {
+  width: 9.5rem;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  color: var(--ink);
+  font: 400 1rem var(--font-geist-sans), system-ui;
+  outline: none;
+}
+
+.sounding .aloft-new-form input {
+  height: 2.75rem;
+  background: rgb(255 255 255 / 0.07);
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+.aloft-new-form small {
+  flex-basis: 100%;
+  padding-left: 0.5rem;
+  color: #e8584f;
+  font-size: 0.75rem;
 }
 
 /* Sounding card on Today */
@@ -876,7 +1034,9 @@ html:has(.aloft) body {
 
 .aloft-ready b {
   display: block;
-  font: 500 0.9375rem var(--font-geist-sans), system-ui;
+  font:
+    500 0.9375rem var(--font-geist-sans),
+    system-ui;
 }
 
 .aloft-ready small {
@@ -893,7 +1053,9 @@ html:has(.aloft) body {
   border-radius: 999px;
   background: var(--primary-ink);
   color: var(--on-primary);
-  font: 500 0.8125rem var(--font-geist-sans), system-ui;
+  font:
+    500 0.8125rem var(--font-geist-sans),
+    system-ui;
 }
 
 .aloft-start .aloft-orb {
@@ -918,8 +1080,7 @@ html:has(.aloft) body {
   margin: 0;
   border: 0;
   overflow-y: auto;
-  padding:
-    calc(var(--workspace-safe-top) + 0.75rem)
+  padding: calc(var(--workspace-safe-top) + 0.75rem)
     calc(var(--workspace-safe-right) + 1rem)
     max(1rem, var(--workspace-safe-bottom))
     calc(var(--workspace-safe-left) + 1rem);
@@ -944,9 +1105,21 @@ html:has(.aloft) body {
   background:
     linear-gradient(#05080f, transparent 6rem),
     linear-gradient(to top, #05080f, transparent 6rem),
-    radial-gradient(70vmax 50vmax at 50% 18%, rgb(143 155 235 / 0.34), transparent 70%),
-    radial-gradient(55vmax 45vmax at 100% 70%, rgb(219 172 226 / 0.16), transparent 70%),
-    radial-gradient(50vmax 40vmax at 0% 95%, rgb(254 216 194 / 0.1), transparent 70%);
+    radial-gradient(
+      70vmax 50vmax at 50% 18%,
+      rgb(143 155 235 / 0.34),
+      transparent 70%
+    ),
+    radial-gradient(
+      55vmax 45vmax at 100% 70%,
+      rgb(219 172 226 / 0.16),
+      transparent 70%
+    ),
+    radial-gradient(
+      50vmax 40vmax at 0% 95%,
+      rgb(254 216 194 / 0.1),
+      transparent 70%
+    );
 }
 
 .sounding-top {
@@ -1024,7 +1197,11 @@ html:has(.aloft) body {
   margin: 0;
   padding: 0.75rem 1rem;
   border-radius: 1.25rem;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.085), rgb(255 255 255 / 0.035));
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.085),
+    rgb(255 255 255 / 0.035)
+  );
   border: 1px solid rgb(255 255 255 / 0.09);
   font-size: 0.9375rem;
   line-height: 1.4;
@@ -1064,7 +1241,9 @@ html:has(.aloft) body {
   background: rgb(255 255 255 / 0.07);
   border: 1px solid rgb(255 255 255 / 0.12);
   color: var(--ink);
-  font: 500 0.875rem var(--font-geist-sans), system-ui;
+  font:
+    500 0.875rem var(--font-geist-sans),
+    system-ui;
   transition: scale 120ms var(--ease);
 }
 

@@ -12,7 +12,28 @@ export const THOUGHT_KINDS = [
 export const THOUGHT_BODY_MAX_LENGTH = 4_000;
 export const SYNC_BATCH_MAX = 50;
 
-export type ThoughtKind = (typeof THOUGHT_KINDS)[number];
+export type BuiltinKind = (typeof THOUGHT_KINDS)[number];
+// A built-in kind or the slug of a category the user added.
+export type ThoughtKind = string;
+export type Category = { slug: string; label: string };
+
+export const CATEGORY_LABEL_MAX = 24;
+// Built-in slugs plus the labels the app shows for them; never user categories.
+export const RESERVED_SLUGS = new Set<string>([
+  ...THOUGHT_KINDS,
+  'unsorted',
+  'vault',
+]);
+export const KIND_SLUG = /^[\p{Ll}\p{Lo}\p{N}][\p{Ll}\p{Lo}\p{N}-]{0,31}$/u;
+
+export function categorySlug(label: string): string {
+  return label
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+}
 
 export type Thought = {
   id: string;
@@ -63,10 +84,7 @@ export function isIsoTimestamp(value: unknown): value is string {
 }
 
 function isKind(value: unknown): value is ThoughtKind {
-  return (
-    typeof value === 'string' &&
-    (THOUGHT_KINDS as readonly string[]).includes(value)
-  );
+  return typeof value === 'string' && KIND_SLUG.test(value);
 }
 
 // Validates one pushed change. Throws an Error whose message is safe to show.

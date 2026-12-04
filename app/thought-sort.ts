@@ -1,4 +1,4 @@
-import type { ThoughtKind } from '@/lib/thoughts';
+import type { Category, ThoughtKind } from '@/lib/thoughts';
 
 export type SortResult = {
   id: string;
@@ -9,7 +9,7 @@ export type SortResult = {
 
 export async function sortThoughts(
   items: { id: string; body: string }[],
-): Promise<SortResult[]> {
+): Promise<{ results: SortResult[]; categories: Category[] }> {
   const response = await fetch('/api/thoughts/sort', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -27,6 +27,8 @@ export async function sortThoughts(
         : 'The thoughts could not be sorted.',
     );
   }
-  const { results } = (await response.json()) as { results: SortResult[] };
-  return results;
+  return (await response.json()) as {
+    results: SortResult[];
+    categories: Category[];
+  };
 }

@@ -86,6 +86,13 @@ describe('parseThought (sync input)', () => {
     assert.equal(parseThought(thought({ body: '  hi  ' })).body, 'hi');
   });
 
+  test('accepts a user category slug as the kind', () => {
+    assert.equal(
+      parseThought(thought({ kind: 'home-garden' })).kind,
+      'home-garden',
+    );
+  });
+
   test('a deleted thought loses its text and dates', () => {
     const parsed = parseThought(
       thought({ deleted: true, dueAt: T1, doneAt: T2, body: 'secret' }),
@@ -100,7 +107,8 @@ describe('parseThought (sync input)', () => {
     ['null', null],
     ['an array', []],
     ['a non-UUID id', thought({ id: 'x' })],
-    ['an unknown kind', { ...thought(), kind: 'evil' }],
+    ['a kind that is not a slug', { ...thought(), kind: 'Evil Kind!' }],
+    ['an over-long kind', { ...thought(), kind: 'a'.repeat(33) }],
     ['an empty body', thought({ body: '   ' })],
     ['an oversized body', thought({ body: 'a'.repeat(4_001) })],
     ['a non-boolean deleted', { ...thought(), deleted: 'no' }],
