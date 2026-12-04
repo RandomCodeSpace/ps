@@ -26,7 +26,6 @@ import {
   type ThoughtKind,
   VAULT_PATTERN,
 } from '@/lib/thoughts';
-import { useStandaloneHeight } from './standalone-height';
 import {
   clearLocalThoughts,
   type LocalThought,
@@ -131,7 +130,6 @@ export function Today({
   signInPath,
   signOutPath,
 }: TodayProps) {
-  const shellRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const nowMs = useSyncExternalStore(
     subscribeClock,
@@ -147,7 +145,6 @@ export function Today({
   const [due, setDue] = useState('');
   const [filter, setFilter] = useState<ThoughtKind | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
-  useStandaloneHeight(shellRef);
 
   const attempted = useRef(new Set<string>());
 
@@ -315,7 +312,7 @@ export function Today({
 
   if (!displayName && status === 'signed-out' && thoughts.length === 0) {
     return (
-      <div ref={shellRef} className="aloft">
+      <div className="aloft">
         <div className="aloft-ambient" />
         <main className="aloft-signin">
           <span className="aloft-orb aloft-orb-lg" aria-hidden />
@@ -333,7 +330,7 @@ export function Today({
   const pending = thoughts.filter((t) => t.dirty).length;
 
   return (
-    <div ref={shellRef} className="aloft">
+    <div className="aloft">
       <WorkspaceUpdate version={version} blocked={draft.length > 0} />
       <div className="aloft-ambient" />
       <div className="aloft-scroll">
