@@ -196,6 +196,17 @@ export function Today({
     if (result === 'synced') void autoSort(list);
   }, [autoSort]);
 
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    // iOS shrinks only the visual viewport when the keyboard opens.
+    const update = () =>
+      setKeyboard(viewport.height < window.innerHeight - 120);
+    viewport.addEventListener('resize', update);
+    return () => viewport.removeEventListener('resize', update);
+  }, []);
+
   useEffect(() => {
     void navigator.storage?.persist?.();
     loadThoughts()
@@ -330,7 +341,7 @@ export function Today({
   const pending = thoughts.filter((t) => t.dirty).length;
 
   return (
-    <div className="aloft">
+    <div className="aloft" data-keyboard={keyboard}>
       <WorkspaceUpdate version={version} blocked={draft.length > 0} />
       <div className="aloft-ambient" />
       <div className="aloft-scroll">

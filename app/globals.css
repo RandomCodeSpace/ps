@@ -419,7 +419,9 @@ html:has(.aloft) body {
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  /* The top fades into the status bar colour so the two read as one surface. */
   background:
+    linear-gradient(var(--base), transparent 6rem),
     radial-gradient(60vmax 50vmax at 92% 0%, rgb(180 163 233 / 0.5), transparent 70%),
     radial-gradient(55vmax 45vmax at 0% 22%, rgb(140 208 241 / 0.45), transparent 70%),
     radial-gradient(70vmax 55vmax at 75% 65%, rgb(254 216 194 / 0.5), transparent 70%),
@@ -429,6 +431,7 @@ html:has(.aloft) body {
 @media (prefers-color-scheme: dark) {
   .aloft-ambient {
     background:
+      linear-gradient(var(--base), transparent 6rem),
       radial-gradient(70vmax 55vmax at 50% 20%, rgb(31 62 134 / 0.55), transparent 70%),
       radial-gradient(60vmax 50vmax at 0% 100%, rgb(96 26 102 / 0.32), transparent 70%),
       radial-gradient(50vmax 45vmax at 100% 80%, rgb(143 155 235 / 0.16), transparent 70%);
@@ -711,6 +714,11 @@ html:has(.aloft) body {
     calc(var(--workspace-safe-right) + 0.875rem)
     max(0.875rem, var(--workspace-safe-bottom))
     calc(var(--workspace-safe-left) + 0.875rem);
+}
+
+/* The keyboard covers the home bar, so its inset is just a gap. */
+.aloft[data-keyboard='true'] .aloft-composer {
+  padding-bottom: 0.5rem;
 }
 
 .aloft-kinds {
