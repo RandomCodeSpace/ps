@@ -29,10 +29,10 @@ import {
   VAULT_PATTERN,
 } from '@/lib/thoughts';
 import type { Category } from '@/lib/thoughts';
+import { type Answer, applyAnswer } from '@/lib/answer-queue';
 import { SORT_CONFIDENCE } from '@/lib/clef';
 import {
   buildQuestions,
-  type Link as SoundingLink,
   type Question,
   type SoundingData,
 } from '@/lib/sounding';
@@ -40,6 +40,8 @@ import {
   clearLocalThoughts,
   type LocalThought,
   loadThoughts,
+  pendingAnswers,
+  queueAnswer,
   saveThought,
   type SyncStatus,
   syncThoughts,
@@ -174,6 +176,8 @@ export function Today({
     } catch {
       return;
     }
+    // Answers still waiting to be sent already count on this device.
+    data = (await pendingAnswers().catch(() => [])).reduce(applyAnswer, data);
     setSoundingData(data);
     if ('categories' in data && Array.isArray(data.categories))
       setCategories(data.categories);
@@ -275,6 +279,9 @@ export function Today({
 
   useEffect(() => {
     void navigator.storage?.persist?.();
+    void pendingAnswers()
+      .then((queue) => setSoundingData((d) => queue.reduce(applyAnswer, d)))
+      .catch(() => undefined);
     loadThoughts()
       .then((list) => {
         setThoughts(list);
@@ -324,15 +331,13 @@ export function Today({
     if (latest && !latest.deleted) await edit(latest, patch);
   };
 
-  function answerSounding(body: object) {
-    // shortcut: a failed answer is dropped and the question returns next
-    // session; queue answers offline if that becomes a problem.
-    void fetch('/api/sounding/answer', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      redirect: 'error',
-      body: JSON.stringify(body),
-    }).catch(() => undefined);
+  // Applied here at once and queued on the device, so an answer given offline
+  // reaches the server with the next sync.
+  function answerSounding(answer: Answer) {
+    setSoundingData((d) => applyAnswer(d, answer));
+    void queueAnswer(answer)
+      .then(syncThoughts)
+      .catch(() => undefined);
   }
 
   function onDue(
@@ -349,36 +354,10 @@ export function Today({
     void editById(thought.id, { dueAt: next.toISOString() });
   }
 
-  function onLink(link: SoundingLink, accept: boolean) {
-    answerSounding({ action: 'link', id: link.id, accept });
-    setSoundingData((d) => ({
-      ...d,
-      links: d.links.filter((l) => l.id !== link.id),
-    }));
-  }
-
   function onLater(key: string) {
     const until = new Date();
     until.setHours(24, 0, 0, 0);
     answerSounding({ action: 'defer', key, until: until.toISOString() });
-    setSoundingData((d) => {
-      const count = (d.deferrals.find((x) => x.key === key)?.count ?? 0) + 1;
-      return {
-        ...d,
-        deferrals: [
-          ...d.deferrals.filter((x) => x.key !== key),
-          { key, count, until: until.toISOString() },
-        ],
-      };
-    });
-  }
-
-  function onReset(key: string) {
-    answerSounding({ action: 'reset', key });
-    setSoundingData((d) => ({
-      ...d,
-      deferrals: d.deferrals.filter((x) => x.key !== key),
-    }));
   }
 
   async function createCategory(label: string): Promise<Category | string> {
@@ -832,9 +811,11 @@ export function Today({
           onCreateCategory={createCategory}
           onKind={(thought, k) => void editById(thought.id, { kind: k })}
           onDue={onDue}
-          onLink={onLink}
+          onLink={(link, accept) =>
+            answerSounding({ action: 'link', id: link.id, accept })
+          }
           onLater={onLater}
-          onReset={onReset}
+          onReset={(key) => answerSounding({ action: 'reset', key })}
           onClose={() => setSounding(null)}
         />
       )}

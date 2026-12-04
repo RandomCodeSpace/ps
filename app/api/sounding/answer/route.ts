@@ -51,7 +51,8 @@ export function POST(request: Request): Promise<Response> {
         .onConflictDoUpdate({
           target: [deferrals.ownerId, deferrals.key],
           set: {
-            count: sql`${deferrals.count} + 1`,
+            // A resent "Later" for the same day counts once.
+            count: sql`CASE WHEN ${deferrals.until} = ${input.until} THEN ${deferrals.count} ELSE ${deferrals.count} + 1 END`,
             until: input.until,
             updatedAt: now,
           },

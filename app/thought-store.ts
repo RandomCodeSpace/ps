@@ -1,4 +1,9 @@
 import {
+  type Answer,
+  type AnswerStore,
+  flushAnswers,
+} from '@/lib/answer-queue';
+import {
   type LocalThought,
   mergeThought,
   SYNC_BATCH_MAX,
@@ -131,6 +136,53 @@ async function runSync(): Promise<SyncStatus> {
 let running: Promise<SyncStatus> | undefined;
 let signingOut = false;
 
+// Sounding answers wait in `meta`, so sign-out and an owner change wipe them
+// with the rest of the account's local data.
+async function updateAnswers(
+  change: (list: Answer[]) => Answer[],
+): Promise<void> {
+  const tx = (await openDb()).transaction('meta', 'readwrite');
+  const store = tx.objectStore('meta');
+  const list: unknown = await result(store.get('answers'));
+  store.put(change(Array.isArray(list) ? (list as Answer[]) : []), 'answers');
+  await committed(tx);
+}
+
+const answerStore: AnswerStore = {
+  async read() {
+    const db = await openDb();
+    const list: unknown = await result(
+      db.transaction('meta').objectStore('meta').get('answers'),
+    );
+    return Array.isArray(list) ? (list as Answer[]) : [];
+  },
+  shift: () => updateAnswers((list) => list.slice(1)),
+};
+
+export const pendingAnswers = () => answerStore.read();
+
+// Sent by the next successful sync, which has checked the device still
+// belongs to this account.
+export async function queueAnswer(answer: Answer): Promise<void> {
+  if (signingOut) return;
+  await updateAnswers((list) => [...list, answer]);
+}
+
+async function sendAnswer(answer: Answer): Promise<number | null> {
+  try {
+    const response = await fetch('/api/sounding/answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      redirect: 'error',
+      body: JSON.stringify(answer),
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return response.status;
+  } catch {
+    return null;
+  }
+}
+
 // For sign-out: blocks new syncs and lets an in-flight one finish first, so it
 // cannot write the account's data back after the wipe.
 export async function clearLocalThoughts(): Promise<void> {
@@ -143,6 +195,11 @@ export async function clearLocalThoughts(): Promise<void> {
 export function syncThoughts(): Promise<SyncStatus> {
   if (signingOut) return Promise.resolve('signed-out');
   running ??= runSync()
+    .then(async (status) => {
+      if (status === 'synced')
+        await flushAnswers(answerStore, sendAnswer).catch(() => undefined);
+      return status;
+    })
     .catch(() => 'error' as const)
     .finally(() => (running = undefined));
   return running;
