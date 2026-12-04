@@ -2018,3 +2018,31 @@ html:has(.aloft) body {
 .sounding-gap button:disabled {
   opacity: 0.45;
 }
+
+/* Swipes: a row follows the finger sideways and tints once far enough to act
+   (right: done, left: delete). pan-y keeps vertical scrolling and zoom native. */
+.aloft,
+.aloft-row {
+  touch-action: pan-y pinch-zoom;
+}
+
+.aloft-row {
+  border-radius: 0.75rem;
+  transition:
+    transform 220ms var(--ease),
+    background 220ms var(--ease);
+}
+
+.aloft-row[data-swipe='right'] {
+  background: rgb(52 199 89 / 0.16);
+}
+
+.aloft-row[data-swipe='left'] {
+  background: rgb(232 88 79 / 0.16);
+}
+
+/* Sheet headers take a downward swipe to close. */
+.sounding-top,
+.aloft-sheet-head {
+  touch-action: none;
+}

@@ -7,6 +7,7 @@ import type { Link, Question } from '@/lib/sounding';
 import type { Category, Thought, ThoughtKind } from '@/lib/thoughts';
 import { kindMeta, pickable } from './kinds';
 import { NewCategory } from './new-category';
+import { swipe } from './swipe';
 
 export type DueChoice = 'done' | 'tomorrow' | 'drop';
 
@@ -206,7 +207,10 @@ export function Sounding({
   return (
     <dialog open className="sounding" aria-label="Sounding">
       <div className="sounding-ambient" />
-      <header className="sounding-top">
+      <header
+        className="sounding-top"
+        {...swipe({ onSwipe: (to) => to === 'down' && onClose() })}
+      >
         <span className="aloft-mono">Sounding</span>
         <button
           type="button"

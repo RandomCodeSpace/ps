@@ -8,6 +8,7 @@ import {
 import { type SubmitEvent, useState } from 'react';
 import { type AskResult, type Citation, QUESTION_MAX } from '@/lib/ask';
 import { hostOf } from './sources';
+import { swipe } from './swipe';
 
 type State =
   | { kind: 'idle' }
@@ -79,7 +80,10 @@ function AskSheet({ onClose }: { onClose: () => void }) {
   return (
     <dialog open className="sounding ask" aria-label="Ask your notes">
       <div className="sounding-ambient" />
-      <header className="sounding-top">
+      <header
+        className="sounding-top"
+        {...swipe({ onSwipe: (to) => to === 'down' && onClose() })}
+      >
         <span className="aloft-mono">Ask</span>
         <button
           type="button"

@@ -23,6 +23,7 @@ import {
 } from '@/lib/thoughts';
 import { kindMeta } from './kinds';
 import { NewCategory } from './new-category';
+import { swipe } from './swipe';
 import type { LocalThought, SyncStatus } from './thought-store';
 
 type RowAction = {
@@ -235,7 +236,10 @@ export function CategoriesSheet({
       aria-labelledby="aloft-categories-title"
     >
       <div className="aloft-sheet-panel">
-        <header className="aloft-sheet-head">
+        <header
+          className="aloft-sheet-head"
+          {...swipe({ onSwipe: (to) => to === 'down' && !busy && onClose() })}
+        >
           <div>
             <h2 id="aloft-categories-title">Categories</h2>
             <span className="aloft-mono aloft-muted">

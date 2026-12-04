@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowUpIcon,
   CheckIcon,
@@ -30,6 +31,7 @@ import {
 import type { Category } from '@/lib/thoughts';
 import { type Answer, applyAnswer } from '@/lib/answer-queue';
 import { SORT_CONFIDENCE } from '@/lib/clef';
+import { swipe, SwipeRow } from './swipe';
 import { appendAnswer } from '@/lib/gap';
 import {
   buildQuestions,
@@ -150,6 +152,7 @@ export function Today({
   const [due, setDue] = useState('');
   const [filter, setFilter] = useState<ThoughtKind | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
+  const router = useRouter();
   const [soundingData, setSoundingData] = useState<SoundingData>({
     links: [],
     deferrals: [],
@@ -513,7 +516,14 @@ export function Today({
   const pending = thoughts.filter((t) => t.dirty).length;
 
   return (
-    <div className="aloft" data-keyboard={keyboard}>
+    <div
+      className="aloft"
+      data-keyboard={keyboard}
+      {...swipe({
+        edge: 'right',
+        onSwipe: (to) => to === 'left' && router.push('/map'),
+      })}
+    >
       <WorkspaceUpdate version={version} blocked={draft.length > 0} />
       <div className="aloft-ambient" />
       <div className="aloft-scroll">
@@ -660,7 +670,13 @@ export function Today({
             <h2 className="aloft-mono aloft-muted">Due today</h2>
             <ul>
               {view.dueList.map((t) => (
-                <li key={t.id} className="aloft-row aloft-enter">
+                <SwipeRow
+                  key={t.id}
+                  className="aloft-row aloft-enter"
+                  onSwipe={(to) =>
+                    to === 'right' && void edit(t, { doneAt: stamp() })
+                  }
+                >
                   <span className="aloft-time aloft-mono">
                     {t.dueAt && <Clock iso={t.dueAt} />}
                   </span>
@@ -680,7 +696,7 @@ export function Today({
                   >
                     <CheckIcon size={14} strokeWidth={2} />
                   </button>
-                </li>
+                </SwipeRow>
               ))}
             </ul>
           </section>
@@ -707,10 +723,15 @@ export function Today({
             ) : (
               <ul>
                 {view.recent.map((t) => (
-                  <li
+                  <SwipeRow
                     key={t.id}
                     className="aloft-row aloft-enter"
                     data-done={Boolean(t.doneAt)}
+                    onSwipe={(to) => {
+                      if (to === 'right')
+                        void edit(t, { doneAt: t.doneAt ? null : stamp() });
+                      else if (to === 'left') setArmed(t.id);
+                    }}
                   >
                     <span className="aloft-time aloft-mono">
                       <Clock iso={t.createdAt} />
@@ -768,7 +789,7 @@ export function Today({
                       </button>
                     </span>
                     <SourceCard source={sources.get(t.id)} />
-                  </li>
+                  </SwipeRow>
                 ))}
               </ul>
             )}

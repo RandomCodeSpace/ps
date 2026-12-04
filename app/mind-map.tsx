@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ChevronLeftIcon, LockIcon, XIcon } from 'lucide-react';
 import {
   type PointerEvent,
@@ -28,6 +29,7 @@ import {
 } from '@/lib/mind-map';
 import type { Category, Thought } from '@/lib/thoughts';
 import { kindMeta } from './kinds';
+import { swipe } from './swipe';
 import { loadThoughts } from './thought-store';
 
 const CORAL = '#FCA3A4';
@@ -588,6 +590,7 @@ export function MindMap() {
   const [mode, setMode] = useState<'map' | 'list'>('map');
   const [focus, setFocus] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const router = useRouter();
   const [now] = useState(() => new Date());
 
   useEffect(() => {
@@ -651,7 +654,18 @@ export function MindMap() {
   const openHere = branch?.thoughts.filter((t) => model.open.has(t.id)).length;
 
   return (
-    <div className="aloft mindmap">
+    <div
+      className="aloft mindmap"
+      {...swipe({
+        edge: 'left',
+        onSwipe: (to) => {
+          if (to !== 'right') return;
+          if (!branch) return router.push('/');
+          setFocus(null);
+          setPicked(null);
+        },
+      })}
+    >
       <div className="aloft-ambient" />
       <header className="mindmap-top">
         <div className="mindmap-row">
