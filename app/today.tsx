@@ -27,6 +27,12 @@ import {
   VAULT_PATTERN,
 } from '@/lib/thoughts';
 import {
+  buildQuestions,
+  type Link as SoundingLink,
+  type Question,
+  type SoundingData,
+} from '@/lib/sounding';
+import {
   clearLocalThoughts,
   type LocalThought,
   loadThoughts,
@@ -35,22 +41,12 @@ import {
   syncThoughts,
 } from './thought-store';
 import { sortThoughts } from './thought-sort';
+import { KINDS, PICKABLE } from './kinds';
+import { type DueChoice, Sounding } from './sounding';
 import { WorkspaceUpdate } from './workspace-update';
 
-const KINDS: Record<ThoughtKind, { label: string; color: string }> = {
-  inbox: { label: 'Unsorted', color: '#9AA3B2' },
-  build: { label: 'Build', color: '#8F9BEB' },
-  idea: { label: 'Idea', color: '#72C3F1' },
-  tech: { label: 'Tech', color: '#2F8FF5' },
-  reminder: { label: 'Reminder', color: '#E8584F' },
-  office: { label: 'Office', color: '#7084D7' },
-  finance: { label: 'Vault', color: '#FD9149' },
-  work: { label: 'Work', color: '#9789CF' },
-  trip: { label: 'Trip', color: '#B82B66' },
-};
-const PICKABLE = (Object.keys(KINDS) as ThoughtKind[]).filter(
-  (kind) => kind !== 'inbox',
-);
+const SOUNDING_DAY = 'aloft-sounding-day';
+
 // Clef's top-option probability needed before an unsorted thought is re-kinded.
 const SORT_CONFIDENCE = 0.6;
 const STATUS_TEXT: Record<SyncStatus | 'syncing', string> = {
@@ -145,6 +141,44 @@ export function Today({
   const [due, setDue] = useState('');
   const [filter, setFilter] = useState<ThoughtKind | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
+  const [soundingData, setSoundingData] = useState<SoundingData>({
+    links: [],
+    deferrals: [],
+  });
+  const [sounding, setSounding] = useState<Question[] | null>(null);
+  const soundingFetched = useRef(false);
+
+  // Once per session: Clef proposes links, then Sounding opens by itself on
+  // the first visit of the day when something needs an answer.
+  const prepareSounding = useCallback(async () => {
+    let data: SoundingData;
+    try {
+      const response = await fetch('/api/sounding', {
+        method: 'POST',
+        redirect: 'error',
+      });
+      if (!response.ok) return;
+      data = (await response.json()) as SoundingData;
+    } catch {
+      return;
+    }
+    setSoundingData(data);
+    const { ask } = buildQuestions(await loadThoughts(), data, new Date());
+    const day = new Date().toDateString();
+    let seen: string | null = null;
+    try {
+      seen = window.localStorage.getItem(SOUNDING_DAY);
+    } catch {
+      // Without storage Sounding still opens from its card.
+    }
+    if (ask.length === 0 || seen === day) return;
+    try {
+      window.localStorage.setItem(SOUNDING_DAY, day);
+    } catch {
+      // Same as above.
+    }
+    setSounding(ask);
+  }, []);
 
   const attempted = useRef(new Set<string>());
 
@@ -193,8 +227,13 @@ export function Today({
     const list = await loadThoughts();
     setThoughts(list);
     setStatus(result);
-    if (result === 'synced') void autoSort(list);
-  }, [autoSort]);
+    if (result !== 'synced') return;
+    // Sort first so Sounding does not ask about thoughts Clef just placed.
+    await autoSort(list);
+    if (soundingFetched.current) return;
+    soundingFetched.current = true;
+    void prepareSounding();
+  }, [autoSort, prepareSounding]);
 
   const [keyboard, setKeyboard] = useState(false);
   useEffect(() => {
@@ -252,6 +291,69 @@ export function Today({
       dirty: true,
     });
 
+  // Re-read so an answer never overwrites a newer edit with Sounding's snapshot.
+  const editById = async (id: string, patch: Partial<LocalThought>) => {
+    const latest = (await loadThoughts()).find((t) => t.id === id);
+    if (latest && !latest.deleted) await edit(latest, patch);
+  };
+
+  function answerSounding(body: object) {
+    // shortcut: a failed answer is dropped and the question returns next
+    // session; queue answers offline if that becomes a problem.
+    void fetch('/api/sounding/answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      redirect: 'error',
+      body: JSON.stringify(body),
+    }).catch(() => undefined);
+  }
+
+  function onDue(
+    thought: { id: string; dueAt: string | null },
+    choice: DueChoice,
+  ) {
+    if (choice === 'done')
+      return void editById(thought.id, { doneAt: stamp() });
+    if (choice === 'drop') return void editById(thought.id, { dueAt: null });
+    const was = new Date(thought.dueAt ?? Date.now());
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    next.setHours(was.getHours(), was.getMinutes(), 0, 0);
+    void editById(thought.id, { dueAt: next.toISOString() });
+  }
+
+  function onLink(link: SoundingLink, accept: boolean) {
+    answerSounding({ action: 'link', id: link.id, accept });
+    setSoundingData((d) => ({
+      ...d,
+      links: d.links.filter((l) => l.id !== link.id),
+    }));
+  }
+
+  function onLater(key: string) {
+    const until = new Date();
+    until.setHours(24, 0, 0, 0);
+    answerSounding({ action: 'defer', key, until: until.toISOString() });
+    setSoundingData((d) => {
+      const count = (d.deferrals.find((x) => x.key === key)?.count ?? 0) + 1;
+      return {
+        ...d,
+        deferrals: [
+          ...d.deferrals.filter((x) => x.key !== key),
+          { key, count, until: until.toISOString() },
+        ],
+      };
+    });
+  }
+
+  function onReset(key: string) {
+    answerSounding({ action: 'reset', key });
+    setSoundingData((d) => ({
+      ...d,
+      deferrals: d.deferrals.filter((x) => x.key !== key),
+    }));
+  }
+
   const suggestedKind: ThoughtKind =
     kind ?? (VAULT_PATTERN.test(draft) ? 'finance' : 'inbox');
 
@@ -294,6 +396,14 @@ export function Today({
     await clearLocalThoughts().catch(() => undefined);
     window.location.href = signOutPath;
   }
+
+  const soundingQuestions = useMemo(
+    () =>
+      now
+        ? buildQuestions(thoughts, soundingData, now)
+        : { ask: [], stale: [] },
+    [thoughts, soundingData, now],
+  );
 
   const view = useMemo(() => {
     const live = thoughts.filter((t) => !t.deleted);
@@ -444,6 +554,32 @@ export function Today({
               </button>
             ))}
           </nav>
+        )}
+
+        {soundingQuestions.ask.length > 0 && (
+          <section className="aloft-card aloft-glass aloft-ready">
+            <p>
+              <b>Sounding ready</b>
+              <small>
+                {soundingQuestions.ask.length}{' '}
+                {soundingQuestions.ask.length === 1 ? 'question' : 'questions'}{' '}
+                · about{' '}
+                {Math.max(
+                  1,
+                  Math.round((soundingQuestions.ask.length * 20) / 60),
+                )}{' '}
+                min
+              </small>
+            </p>
+            <button
+              type="button"
+              className="aloft-start"
+              onClick={() => setSounding(soundingQuestions.ask)}
+            >
+              <span className="aloft-orb" aria-hidden />
+              Start
+            </button>
+          </section>
         )}
 
         {view && view.dueList.length > 0 && (
@@ -607,6 +743,19 @@ export function Today({
           </button>
         </div>
       </form>
+
+      {sounding && (
+        <Sounding
+          questions={sounding}
+          stale={soundingQuestions.stale}
+          onKind={(thought, k) => void editById(thought.id, { kind: k })}
+          onDue={onDue}
+          onLink={onLink}
+          onLater={onLater}
+          onReset={onReset}
+          onClose={() => setSounding(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { SortResult } from '@/app/thought-sort';
-import { readSortAnswer, SORT_CRITERIA } from '@/lib/clef';
+import { callClef, readSortAnswer, SORT_CRITERIA } from '@/lib/clef';
 import { THOUGHT_BODY_MAX_LENGTH, VAULT_PATTERN } from '@/lib/thoughts';
 import { apiError, json } from '../../response';
 import {
@@ -14,7 +14,6 @@ export const dynamic = 'force-dynamic';
 
 const maxThoughts = 20;
 const maxIdLength = 128;
-const timeoutMs = 10_000;
 
 type Thought = { id: string; body: string };
 
@@ -78,41 +77,22 @@ function upstreamFailed(): never {
 }
 
 async function askClef(thoughts: Thought[], key: string) {
-  // Clef questions share one state, so each question points at its own entry.
   let data: unknown;
   try {
-    const response = await fetch('https://ollama.com/v1/systemone', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'clef',
-        state: Object.fromEntries(
-          thoughts.map((thought, index) => [`t${index}`, thought.body]),
-        ),
-        questions: Object.fromEntries(
-          thoughts
-            .map((_, index) => `t${index}`)
-            .map((name) => [
-              name,
-              {
-                type: 'choice',
-                instructions: `Which kind of personal note is the "${name}" entry?`,
-                criteria: SORT_CRITERIA,
-              },
-            ]),
-        ),
-      }),
-      redirect: 'manual',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      upstreamFailed();
-    }
-    data = await response.json();
+    data = await callClef(
+      key,
+      Object.fromEntries(thoughts.map((t, index) => [`t${index}`, t.body])),
+      Object.fromEntries(
+        thoughts.map((_, index) => [
+          `t${index}`,
+          {
+            type: 'choice',
+            instructions: `Which kind of personal note is the "t${index}" entry?`,
+            criteria: SORT_CRITERIA,
+          },
+        ]),
+      ),
+    );
   } catch {
     upstreamFailed();
   }

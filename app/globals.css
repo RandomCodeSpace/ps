@@ -861,7 +861,289 @@ html:has(.aloft) body {
   font-weight: 500;
 }
 
+/* Sounding card on Today */
+.aloft-ready {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0.875rem 0.875rem 1rem;
+}
+
+.aloft-ready p {
+  flex: 1;
+  margin: 0;
+}
+
+.aloft-ready b {
+  display: block;
+  font: 500 0.9375rem var(--font-geist-sans), system-ui;
+}
+
+.aloft-ready small {
+  color: var(--ink2);
+  font-size: 0.75rem;
+}
+
+.aloft-start {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 1rem 0 0.375rem;
+  border-radius: 999px;
+  background: var(--primary-ink);
+  color: var(--on-primary);
+  font: 500 0.8125rem var(--font-geist-sans), system-ui;
+}
+
+.aloft-start .aloft-orb {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* Sounding: always dark glass, like the instrument it is named after. */
+.sounding {
+  --ink: #f2f4f8;
+  --ink2: #9aa3b5;
+  --ink3: #6e768a;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  overflow-y: auto;
+  padding:
+    calc(var(--workspace-safe-top) + 0.75rem)
+    calc(var(--workspace-safe-right) + 1rem)
+    max(1rem, var(--workspace-safe-bottom))
+    calc(var(--workspace-safe-left) + 1rem);
+  background: #05080f;
+  color: var(--ink);
+  color-scheme: dark;
+  animation: aloft-in 320ms var(--ease) both;
+}
+
+.sounding > * {
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.sounding-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  max-width: none;
+  pointer-events: none;
+  background:
+    linear-gradient(#05080f, transparent 6rem),
+    linear-gradient(to top, #05080f, transparent 6rem),
+    radial-gradient(70vmax 50vmax at 50% 18%, rgb(143 155 235 / 0.34), transparent 70%),
+    radial-gradient(55vmax 45vmax at 100% 70%, rgb(219 172 226 / 0.16), transparent 70%),
+    radial-gradient(50vmax 40vmax at 0% 95%, rgb(254 216 194 / 0.1), transparent 70%);
+}
+
+.sounding-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  color: var(--ink2);
+}
+
+.sounding-close {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  color: var(--ink);
+}
+
+.sounding-dial {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  margin-top: 0.5rem;
+}
+
+.sounding-gauge {
+  width: min(15rem, 70vw);
+  height: auto;
+}
+
+.sounding-arc {
+  transition: stroke-dasharray 520ms var(--ease);
+}
+
+.sounding-readout {
+  position: absolute;
+  top: 38%;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+
+.sounding-readout b {
+  font: 500 3.5rem/1 var(--display);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sounding-readout em {
+  font-style: normal;
+  font-size: 1.375rem;
+  color: #afa9d6;
+  letter-spacing: -0.01em;
+}
+
+.sounding-readout span {
+  color: #afa9d6;
+  font-size: 0.625rem;
+}
+
+.sounding-card h2 {
+  margin: 0.5rem 0 1rem;
+  font: 500 1.5rem/1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.sounding-card h2 span {
+  color: #7a7f98;
+}
+
+.sounding-note {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.085), rgb(255 255 255 / 0.035));
+  border: 1px solid rgb(255 255 255 / 0.09);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sounding-note small {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--ink2);
+  font-size: 0.625rem;
+}
+
+.sounding-tether {
+  margin: 0 0 0 1.25rem;
+  padding: 0.35rem 0 0.35rem 0.75rem;
+  border-left: 1.5px dashed #dbace2;
+  color: #dbace2;
+  font-size: 0.625rem;
+}
+
+.sounding-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.sounding-choices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  color: var(--ink);
+  font: 500 0.875rem var(--font-geist-sans), system-ui;
+  transition: scale 120ms var(--ease);
+}
+
+.sounding-choices button:active {
+  scale: 0.96;
+}
+
+.sounding-choices button i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--k);
+}
+
+.sounding-choices .sounding-primary {
+  background: #e9e2fb;
+  border-color: #e9e2fb;
+  color: #121824;
+}
+
+.sounding-later {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  color: var(--ink2);
+  font-size: 0.625rem;
+}
+
+.sounding-later button {
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  border: 1px dashed rgb(254 216 194 / 0.5);
+  color: #fed8c2;
+  font: inherit;
+}
+
+.sounding-stale {
+  margin-top: 0.5rem;
+  color: var(--ink2);
+}
+
+.sounding-stale summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+}
+
+.sounding-stale ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sounding-stale li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+}
+
+.sounding-stale li p {
+  flex: 1;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.sounding-stale li button {
+  flex: none;
+  color: #dbace2;
+  font-size: 0.8125rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sounding,
+  .sounding *,
   .aloft *,
   .aloft *::before {
     animation: none !important;

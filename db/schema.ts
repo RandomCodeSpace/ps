@@ -3,10 +3,14 @@ import {
   check,
   index,
   integer,
+  primaryKey,
+  real,
   sqliteTable,
+  uniqueIndex,
   text,
 } from 'drizzle-orm/sqlite-core';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../lib/tasks';
+import { LINK_STATUSES } from '../lib/sounding';
 import { THOUGHT_KINDS } from '../lib/thoughts';
 
 export const tasks = sqliteTable(
@@ -69,4 +73,42 @@ export const thoughts = sqliteTable(
       ),
     ),
   ],
+);
+
+// Pairs of thoughts Clef judged; every verdict is kept so a pair is never re-asked.
+export const links = sqliteTable(
+  'links',
+  {
+    id: text('id').primaryKey().notNull(),
+    ownerId: text('owner_id').notNull(),
+    // aId < bId, so a pair has one row.
+    aId: text('a_id').notNull(),
+    bId: text('b_id').notNull(),
+    status: text('status', { enum: LINK_STATUSES }).notNull(),
+    confidence: real('confidence').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (link) => [
+    uniqueIndex('links_owner_pair_idx').on(link.ownerId, link.aId, link.bId),
+    check(
+      'links_status_check',
+      sql.raw(
+        `status in (${LINK_STATUSES.map((status) => `'${status}'`).join(', ')})`,
+      ),
+    ),
+  ],
+);
+
+// Sounding questions answered "Later": hidden until `until`, stale at 3.
+export const deferrals = sqliteTable(
+  'deferrals',
+  {
+    ownerId: text('owner_id').notNull(),
+    key: text('key').notNull(),
+    count: integer('count').notNull(),
+    until: text('until').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (deferral) => [primaryKey({ columns: [deferral.ownerId, deferral.key] })],
 );

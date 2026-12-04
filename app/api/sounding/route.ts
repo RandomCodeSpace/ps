@@ -1,0 +1,133 @@
+import { env } from 'cloudflare:workers';
+import { and, desc, eq, gte, ne } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { deferrals, links, thoughts } from '@/db/schema';
+import { callClef, readChoice } from '@/lib/clef';
+import {
+  candidatePairs,
+  isPrivate,
+  LINK_CRITERIA,
+  LINK_OPTIONS,
+  LINK_THRESHOLD,
+  pairKey,
+  type SoundingData,
+} from '@/lib/sounding';
+import { json } from '../response';
+import { withTaskUser } from '../tasks/task-route';
+
+export const dynamic = 'force-dynamic';
+
+const RECENT_DAYS = 60;
+const MAX_THOUGHTS = 60;
+
+type Db = ReturnType<typeof getDb>;
+
+// Asks Clef about new candidate pairs and records every verdict, so each pair
+// costs one question ever. Vault notes are never sent.
+async function proposeLinks(db: Db, ownerId: string, apiKey: string) {
+  const since = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
+  const [recent, known] = await db.batch([
+    db
+      .select({ id: thoughts.id, kind: thoughts.kind, body: thoughts.body })
+      .from(thoughts)
+      .where(
+        and(
+          eq(thoughts.ownerId, ownerId),
+          eq(thoughts.deleted, false),
+          ne(thoughts.kind, 'finance'),
+          gte(thoughts.updatedAt, since),
+        ),
+      )
+      .orderBy(desc(thoughts.updatedAt))
+      .limit(MAX_THOUGHTS),
+    db
+      .select({ aId: links.aId, bId: links.bId })
+      .from(links)
+      .where(eq(links.ownerId, ownerId)),
+  ]);
+  const pairs = candidatePairs(
+    recent.filter((t) => !isPrivate(t)),
+    new Set(known.map((l) => pairKey(l.aId, l.bId))),
+  );
+  if (pairs.length === 0) return;
+
+  const body = new Map(recent.map((t) => [t.id, t.body]));
+  const state: Record<string, string> = {};
+  const questions: Parameters<typeof callClef>[2] = {};
+  pairs.forEach(([a, b], index) => {
+    state[`p${index}a`] = body.get(a) ?? '';
+    state[`p${index}b`] = body.get(b) ?? '';
+    questions[`p${index}`] = {
+      type: 'choice',
+      instructions: `Are the "p${index}a" and "p${index}b" entries about the same thing?`,
+      criteria: LINK_CRITERIA,
+    };
+  });
+  const data = await callClef(apiKey, state, questions);
+
+  const now = new Date().toISOString();
+  const rows = pairs.flatMap(([aId, bId], index) => {
+    const answer = readChoice(data, `p${index}`, LINK_OPTIONS);
+    // Unusable answers are not recorded, so the pair is asked again later.
+    if (!answer) return [];
+    const yes =
+      answer.option === 'yes' ? answer.probability : 1 - answer.probability;
+    return [
+      {
+        id: crypto.randomUUID(),
+        ownerId,
+        aId,
+        bId,
+        status:
+          yes >= LINK_THRESHOLD ? ('proposed' as const) : ('unlikely' as const),
+        confidence: yes,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+  });
+  if (rows.length > 0)
+    await db.insert(links).values(rows).onConflictDoNothing();
+}
+
+export function POST(request: Request): Promise<Response> {
+  return withTaskUser(request, async (ownerId) => {
+    const db = getDb();
+    const apiKey = env.OLLAMA_API_KEY;
+    let clef: 'ok' | 'skipped' | 'failed' = 'skipped';
+    if (apiKey) {
+      try {
+        await proposeLinks(db, ownerId, apiKey);
+        clef = 'ok';
+      } catch {
+        // Links are optional; the other questions still work without Clef.
+        clef = 'failed';
+      }
+    }
+
+    const [proposed, deferred] = await db.batch([
+      db
+        .select({
+          id: links.id,
+          aId: links.aId,
+          bId: links.bId,
+          confidence: links.confidence,
+        })
+        .from(links)
+        .where(and(eq(links.ownerId, ownerId), eq(links.status, 'proposed'))),
+      db
+        .select({
+          key: deferrals.key,
+          count: deferrals.count,
+          until: deferrals.until,
+        })
+        .from(deferrals)
+        .where(eq(deferrals.ownerId, ownerId)),
+    ]);
+    return json({
+      links: proposed,
+      deferrals: deferred,
+      clef,
+    } satisfies SoundingData & { clef: string });
+  });
+}
