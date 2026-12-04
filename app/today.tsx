@@ -346,6 +346,34 @@ export function Today({
       .catch(() => undefined);
   }
 
+  // The answer is added to the note at once, so it survives offline; the chat
+  // model then rewrites the note around it, unless the note changed meanwhile.
+  async function answerGap(id: string, question: string, answer: string) {
+    let asked: LocalThought | undefined;
+    let appended = '';
+    await editById(id, (latest) => {
+      asked = latest;
+      appended = appendAnswer(latest.body, answer);
+      return { body: appended };
+    });
+    if (!asked) return;
+    const response = await fetch('/api/thoughts/rewrite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body: asked.body,
+        kind: asked.kind,
+        question,
+        answer,
+      }),
+    });
+    if (!response.ok) return;
+    const { body } = (await response.json()) as { body: string | null };
+    const latest = (await loadThoughts()).find((t) => t.id === id);
+    if (body && latest && !latest.deleted && latest.body === appended)
+      await edit(latest, { body });
+  }
+
   function onDue(
     thought: { id: string; dueAt: string | null },
     choice: DueChoice,
@@ -816,11 +844,9 @@ export function Today({
           onLink={(link, accept) =>
             answerSounding({ action: 'link', id: link.id, accept })
           }
-          onGap={(thought, answer) => {
+          onGap={(thought, question, answer) => {
             setSoundingData((d) => ({ ...d, gap: null }));
-            void editById(thought.id, (latest) => ({
-              body: appendAnswer(latest.body, answer),
-            }));
+            void answerGap(thought.id, question, answer).catch(() => undefined);
           }}
           onLater={onLater}
           onReset={(key) => answerSounding({ action: 'reset', key })}

@@ -7,6 +7,8 @@ import {
   gapCandidates,
   gapPrompt,
   readGap,
+  readRewrite,
+  rewritePrompt,
 } from '../lib/gap.ts';
 import { buildQuestions, QUESTION_KEY, STALE_AFTER } from '../lib/sounding.ts';
 import { THOUGHT_BODY_MAX_LENGTH, type Thought } from '../lib/thoughts.ts';
@@ -192,6 +194,40 @@ describe('appendAnswer', () => {
     assert.equal(
       appendAnswer('x'.repeat(THOUGHT_BODY_MAX_LENGTH - 2), 'dates').length,
       THOUGHT_BODY_MAX_LENGTH,
+    );
+  });
+});
+
+describe('rewrite with the answer', () => {
+  test('the prompt carries the note, question and answer as JSON strings', () => {
+    const prompt = rewritePrompt(
+      'Buy shoes\nmaybe casual',
+      'For what?',
+      'office',
+    );
+    assert.match(prompt, /Note: "Buy shoes\\nmaybe casual"/);
+    assert.match(prompt, /Question: "For what\?"/);
+    assert.match(prompt, /Answer: "office"/);
+  });
+
+  test('reads the rewritten note and tidies its spacing', () => {
+    assert.equal(
+      readRewrite(
+        `Sure: ${JSON.stringify({ note: 'Buy shoes  \n\n  Casual, for the office' })}`,
+      ),
+      'Buy shoes\nCasual, for the office',
+    );
+  });
+
+  test('rejects unusable replies', () => {
+    assert.equal(readRewrite('no json'), null);
+    assert.equal(readRewrite('{"note": "   "}'), null);
+    assert.equal(readRewrite('{"note": 3}'), null);
+    assert.equal(
+      readRewrite(
+        JSON.stringify({ note: 'x'.repeat(THOUGHT_BODY_MAX_LENGTH + 1) }),
+      ),
+      null,
     );
   });
 });

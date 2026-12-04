@@ -19,7 +19,7 @@ type SoundingProps = {
   onKind: (thought: Thought, kind: ThoughtKind) => void;
   onDue: (thought: Thought, choice: DueChoice) => void;
   onLink: (link: Link, accept: boolean) => void;
-  onGap: (thought: Thought, answer: string) => void;
+  onGap: (thought: Thought, question: string, answer: string) => void;
   onLater: (key: string) => void;
   onReset: (key: string) => void;
   onClose: () => void;
@@ -262,7 +262,7 @@ export function Sounding({
               <GapAnswer
                 label={question.question}
                 onAnswer={(answer) => {
-                  onGap(question.thought, answer);
+                  onGap(question.thought, question.question, answer);
                   next();
                 }}
               />

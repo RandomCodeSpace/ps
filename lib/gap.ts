@@ -48,17 +48,9 @@ export function gapPrompt(notes: string[]): string {
 // Reads the model's untrusted reply. `ids` are the note ids in prompt order;
 // a reply naming any other note, or with an unusable question, gives null.
 export function readGap(text: string, ids: string[]): Gap | null {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start === -1 || end < start) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== 'object') return null;
-  const { note, question } = parsed as Record<string, unknown>;
+  const parsed = readObject(text);
+  if (!parsed) return null;
+  const { note, question } = parsed;
   if (typeof note !== 'string' || typeof question !== 'string') return null;
   const index = /^t(\d{1,3})$/.exec(note)?.[1];
   const thoughtId = index === undefined ? undefined : ids[Number(index)];
@@ -67,9 +59,52 @@ export function readGap(text: string, ids: string[]): Gap | null {
   return { thoughtId, question: asked };
 }
 
-// The answer becomes a new line of the note it was asked about.
+// The first {...} in a model reply, or null.
+function readObject(text: string): Record<string, unknown> | null {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start === -1 || end < start) return null;
+  try {
+    const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// The answer becomes a new line of the note it was asked about, until the
+// chat model rewrites the note with it (rewritePrompt).
 export function appendAnswer(body: string, answer: string): string {
   const added = answer.replace(/\s+/g, ' ').trim();
   if (!added) return body;
   return `${body}\n${added}`.slice(0, THOUGHT_BODY_MAX_LENGTH);
+}
+
+export function rewritePrompt(
+  body: string,
+  question: string,
+  answer: string,
+): string {
+  return [
+    'Rewrite a short personal note so it reads as one clear note that includes the answer to a question about it.',
+    "Keep the writer's words, meaning and language. Do not add anything the note or the answer does not say.",
+    'Keep the first line a short summary of the note; put any details on the lines after it.',
+    `Note: ${JSON.stringify(body)}`,
+    `Question: ${JSON.stringify(question)}`,
+    `Answer: ${JSON.stringify(answer)}`,
+    'Reply with JSON only, like {"note": "Trip to Goa\\n12 to 15 March, with Riya"}.',
+  ].join('\n');
+}
+
+// Reads the model's untrusted rewrite; null when it is unusable.
+export function readRewrite(text: string): string | null {
+  const note = readObject(text)?.note;
+  if (typeof note !== 'string') return null;
+  const body = note
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim();
+  return body && body.length <= THOUGHT_BODY_MAX_LENGTH ? body : null;
 }
