@@ -50,6 +50,8 @@ import { CategoriesSheet } from './categories-sheet';
 import { NewCategory } from './new-category';
 import { type DueChoice, Sounding } from './sounding';
 import { WorkspaceUpdate } from './workspace-update';
+import { Ask } from './ask';
+import { SourceCard, useSources } from './sources';
 
 const SOUNDING_DAY = 'aloft-sounding-day';
 
@@ -153,6 +155,7 @@ export function Today({
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const soundingFetched = useRef(false);
+  const { sources, ingest } = useSources();
 
   // Once per session: Clef proposes links, then Sounding opens by itself on
   // the first visit of the day when something needs an answer.
@@ -250,10 +253,11 @@ export function Today({
     if (result !== 'synced') return;
     // Sort first so Sounding does not ask about thoughts Clef just placed.
     await autoSort(list);
+    void ingest(list);
     if (soundingFetched.current) return;
     soundingFetched.current = true;
     void prepareSounding();
-  }, [autoSort, prepareSounding]);
+  }, [autoSort, ingest, prepareSounding]);
 
   const [keyboard, setKeyboard] = useState(false);
   useEffect(() => {
@@ -526,6 +530,7 @@ export function Today({
           >
             <WaypointsIcon size={16} strokeWidth={1.5} />
           </Link>
+          {displayName && <Ask />}
           <Link
             className="aloft-icon aloft-glass"
             href="/tasks"
@@ -735,6 +740,7 @@ export function Today({
                         <XIcon size={14} strokeWidth={1.75} />
                       )}
                     </button>
+                    <SourceCard source={sources.get(t.id)} />
                   </li>
                 ))}
               </ul>

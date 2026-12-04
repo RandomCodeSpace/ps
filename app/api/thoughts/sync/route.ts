@@ -1,6 +1,6 @@
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { thoughts } from '@/db/schema';
+import { sources, thoughts } from '@/db/schema';
 import {
   isIsoTimestamp,
   ownerTag,
@@ -55,7 +55,8 @@ export function POST(request: Request): Promise<Response> {
 
     const db = getDb();
     const syncedAt = new Date().toISOString();
-    const writes = changes.map(readThought).map((thought) =>
+    const parsed = changes.map(readThought);
+    const writes = parsed.map((thought) =>
       db
         .insert(thoughts)
         .values({ ...thought, ownerId, syncedAt })
@@ -78,6 +79,28 @@ export function POST(request: Request): Promise<Response> {
     );
     if (writes.length > 0)
       await db.batch(writes as [(typeof writes)[0], ...typeof writes]);
+
+    // A deleted thought takes the page read from its link with it.
+    const deleted = parsed.filter((t) => t.deleted).map((t) => t.id);
+    if (deleted.length > 0)
+      await db.delete(sources).where(
+        and(
+          eq(sources.ownerId, ownerId),
+          inArray(
+            sources.thoughtId,
+            db
+              .select({ id: thoughts.id })
+              .from(thoughts)
+              .where(
+                and(
+                  eq(thoughts.ownerId, ownerId),
+                  eq(thoughts.deleted, true),
+                  inArray(thoughts.id, deleted),
+                ),
+              ),
+          ),
+        ),
+      );
 
     const rows = await db
       .select(thoughtFields)

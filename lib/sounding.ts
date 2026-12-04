@@ -42,7 +42,7 @@ const STOP = new Set(
   ),
 );
 
-function words(body: string): Set<string> {
+export function words(body: string): Set<string> {
   return new Set(
     (body.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(
       (word) => !STOP.has(word),

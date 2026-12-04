@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../lib/tasks';
 import { LINK_STATUSES } from '../lib/sounding';
+import { SOURCE_STATUSES } from '../lib/sources';
 
 export const tasks = sqliteTable(
   'tasks',
@@ -117,4 +118,33 @@ export const categories = sqliteTable(
     createdAt: text('created_at').notNull(),
   },
   (category) => [primaryKey({ columns: [category.ownerId, category.slug] })],
+);
+
+// A web page linked from a thought, read and summarised on the server.
+export const sources = sqliteTable(
+  'sources',
+  {
+    ownerId: text('owner_id').notNull(),
+    thoughtId: text('thought_id').notNull(),
+    url: text('url').notNull(),
+    finalUrl: text('final_url'),
+    title: text('title'),
+    summary: text('summary'),
+    // JSON string arrays.
+    points: text('points').notNull().default('[]'),
+    quotes: text('quotes').notNull().default('[]'),
+    status: text('status', { enum: SOURCE_STATUSES }).notNull(),
+    error: text('error'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (source) => [
+    primaryKey({ columns: [source.ownerId, source.thoughtId] }),
+    check(
+      'sources_status_check',
+      sql.raw(
+        `status in (${SOURCE_STATUSES.map((status) => `'${status}'`).join(', ')})`,
+      ),
+    ),
+  ],
 );

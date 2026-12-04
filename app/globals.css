@@ -2012,3 +2012,191 @@ html:has(.aloft) body {
     opacity: 0;
   }
 }
+
+/* Sources and Ask */
+.aloft-source {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 1rem;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.aloft-source p {
+  margin: 0;
+  font-size: inherit;
+  white-space: normal;
+}
+
+.aloft-source .aloft-source-host {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ink2);
+  font-size: 0.625rem;
+}
+
+.aloft-source[data-status='pending'] .aloft-source-host {
+  animation: aloft-pulse 1.6s ease-in-out infinite;
+}
+
+.aloft-source a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.aloft-source-note {
+  color: var(--ink2);
+}
+
+.aloft-source summary {
+  padding: 0.5rem 0;
+  color: var(--ink2);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.aloft-source details ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.25rem;
+  padding-left: 1rem;
+  list-style: disc;
+}
+
+.aloft-source blockquote {
+  margin: 0.25rem 0;
+  padding-left: 0.625rem;
+  border-left: 1.5px solid #afa9d6;
+  color: var(--ink2);
+  font-style: italic;
+}
+
+@keyframes aloft-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ask-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.375rem 0.375rem 0.375rem 1rem;
+  border-radius: 1.75rem;
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.ask-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+
+.ask-form input::placeholder {
+  color: var(--ink3);
+}
+
+.ask-hint,
+.ask-status {
+  margin: 0.75rem 0 1rem;
+  color: var(--ink2);
+  font-size: 0.5625rem;
+}
+
+.ask-status {
+  animation: aloft-pulse 1.6s ease-in-out infinite;
+}
+
+.ask-answer .sounding-note {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.ask-ref {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  margin: 0 0.125rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: rgb(175 169 214 / 0.2);
+  border: 1px solid rgb(175 169 214 / 0.45);
+  color: #d9d5f5;
+  font: 600 0.6875rem/1 var(--mono);
+  vertical-align: 0.1em;
+}
+
+.ask-cites {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-cite {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  scroll-margin: 1rem;
+  transition:
+    background 200ms var(--ease),
+    border-color 200ms var(--ease);
+}
+
+.ask-cite[data-active='true'] {
+  background: rgb(175 169 214 / 0.12);
+  border-color: rgb(175 169 214 / 0.5);
+}
+
+.ask-n {
+  color: #afa9d6;
+}
+
+.ask-cite small {
+  display: block;
+  color: var(--ink2);
+  font-size: 0.5625rem;
+}
+
+.ask-cite a {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ask-cite p {
+  margin: 0.2rem 0 0;
+  color: var(--ink2);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aloft-source[data-status='pending'] .aloft-source-host,
+  .ask-status {
+    animation: none;
+  }
+}
