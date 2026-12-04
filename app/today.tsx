@@ -667,7 +667,10 @@ export function Today({
         )}
 
         {view && (
-          <section className="aloft-card aloft-glass" aria-label="Thoughts">
+          <section
+            className="aloft-card aloft-glass aloft-feed"
+            aria-label="Thoughts"
+          >
             <h2 className="aloft-mono aloft-muted">
               {filter ? kindMeta(filter, categories).label : 'Latest'}
               {filter && (

@@ -473,13 +473,44 @@ html:has(.aloft) body {
   }
 }
 
+/* The screen never scrolls; only the card lists below scroll inside their card. */
 .aloft-scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: calc(var(--workspace-safe-top) + 0.75rem)
+    calc(var(--workspace-safe-right) + 1rem) 0.75rem
+    calc(var(--workspace-safe-left) + 1rem);
+}
+
+.aloft-scroll > * {
+  flex: none;
+}
+
+.aloft-scroll > .aloft-card:has(> ul) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.aloft-scroll > .aloft-feed {
+  flex-grow: 1;
+}
+
+.aloft-scroll > .aloft-card > ul {
+  min-height: 0;
+  padding-bottom: 1.25rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: calc(var(--workspace-safe-top) + 0.75rem)
-    calc(var(--workspace-safe-right) + 1rem) 1.5rem
-    calc(var(--workspace-safe-left) + 1rem);
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
+}
+
+.aloft-scroll > .aloft-card > ul::-webkit-scrollbar {
+  display: none;
 }
 
 .aloft-scroll > *,
