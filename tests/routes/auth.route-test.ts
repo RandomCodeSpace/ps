@@ -15,6 +15,7 @@ const MUTATING_ROUTES: { path: string; body?: unknown }[] = [
     body: { thoughts: [{ id: 't1', body: 'Pay ₹500 rent' }] },
   },
   { path: '/api/sounding' },
+  { path: '/api/consolidate' },
   {
     path: '/api/sounding/answer',
     body: {

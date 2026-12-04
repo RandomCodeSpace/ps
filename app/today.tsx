@@ -303,8 +303,25 @@ export function Today({
     };
   }, [displayName, sync]);
 
+  // Set by any local change; leaving the app then asks the server to sort and
+  // link, and that keeps running after the app is closed.
+  const unconsolidated = useRef(false);
+  useEffect(() => {
+    if (!displayName) return;
+    const onHide = () => {
+      if (!document.hidden || !unconsolidated.current) return;
+      unconsolidated.current = false;
+      void fetch('/api/consolidate', { method: 'POST', keepalive: true }).catch(
+        () => undefined,
+      );
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [displayName]);
+
   const write = useCallback(
     async (thought: LocalThought) => {
+      unconsolidated.current = true;
       setThoughts((list) => [
         ...list.filter((t) => t.id !== thought.id),
         thought,

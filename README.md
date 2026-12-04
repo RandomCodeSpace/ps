@@ -34,7 +34,7 @@ Sign-in needs no custom auth secrets. `.openai/hosting.json` tracks the Sites pr
 
 ## Ollama Cloud
 
-Sorting, Sounding links and gap questions, saved-link summaries and Ask call Ollama Cloud. Save `OLLAMA_API_KEY` as a secret in the Site’s environment settings, then deploy to apply the new environment revision. For local development, use an ignored `.dev.vars` file. Never commit the key. Vault (finance) notes are never sent. [Ollama authentication](https://docs.ollama.com/api/authentication)
+Sorting, Sounding links and gap questions, saved-link summaries and Ask call Ollama Cloud. When the app goes to the background after a change, the server keeps sorting and linking notes after the app is closed. Save `OLLAMA_API_KEY` as a secret in the Site’s environment settings, then deploy to apply the new environment revision. For local development, use an ignored `.dev.vars` file. Never commit the key. Vault (finance) notes are never sent. [Ollama authentication](https://docs.ollama.com/api/authentication)
 
 ## Changes and releases
 
