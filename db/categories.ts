@@ -14,15 +14,13 @@ export async function addCategories(
   list: Category[],
 ): Promise<Category[]> {
   const now = new Date().toISOString();
-  const inserts = list.map((c) =>
-    db.run(sql`
+  // Sequential, not db.batch: drizzle's D1 batch cannot take raw db.run statements.
+  for (const c of list)
+    await db.run(sql`
       insert into categories (owner_id, slug, label, created_at)
       select ${ownerId}, ${c.slug}, ${c.label}, ${now}
       where (select count(*) from categories where owner_id = ${ownerId}) < ${MAX_CATEGORIES}
-      on conflict do nothing`),
-  );
-  if (inserts.length > 0)
-    await db.batch(inserts as [(typeof inserts)[0], ...typeof inserts]);
+      on conflict do nothing`);
   return db
     .select({ slug: categories.slug, label: categories.label })
     .from(categories)
