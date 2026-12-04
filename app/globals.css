@@ -419,9 +419,11 @@ html:has(.aloft) body {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  /* The top fades into the status bar colour so the two read as one surface. */
+  /* Top and bottom fade into the base colour iOS uses for the status bar,
+     home bar and keyboard surround, so the edges read as one surface. */
   background:
     linear-gradient(var(--base), transparent 6rem),
+    linear-gradient(to top, var(--base), transparent 6rem),
     radial-gradient(60vmax 50vmax at 92% 0%, rgb(180 163 233 / 0.5), transparent 70%),
     radial-gradient(55vmax 45vmax at 0% 22%, rgb(140 208 241 / 0.45), transparent 70%),
     radial-gradient(70vmax 55vmax at 75% 65%, rgb(254 216 194 / 0.5), transparent 70%),
@@ -432,6 +434,7 @@ html:has(.aloft) body {
   .aloft-ambient {
     background:
       linear-gradient(var(--base), transparent 6rem),
+      linear-gradient(to top, var(--base), transparent 6rem),
       radial-gradient(70vmax 55vmax at 50% 20%, rgb(31 62 134 / 0.55), transparent 70%),
       radial-gradient(60vmax 50vmax at 0% 100%, rgb(96 26 102 / 0.32), transparent 70%),
       radial-gradient(50vmax 45vmax at 100% 80%, rgb(143 155 235 / 0.16), transparent 70%);
