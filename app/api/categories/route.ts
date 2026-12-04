@@ -13,7 +13,7 @@ import {
   validateRenameCategory,
 } from '@/lib/categories';
 import { apiError, json } from '../response';
-import { invalidInput, readJson, withTaskUser } from '../tasks/task-route';
+import { invalidInput, readJson, withUser } from '../request';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +26,7 @@ function readObject(body: unknown): Record<string, unknown> {
 
 // Lists the signed-in user's custom categories.
 export function GET(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const db = getDb();
     return json({ categories: await listCategories(db, ownerId) });
   });
@@ -34,7 +34,7 @@ export function GET(request: Request): Promise<Response> {
 
 // Creates a category from a label. Idempotent: an existing match is returned.
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const body = readObject(await readJson(request));
     const normalized = normalizeCategoryLabel(body.label);
     if (!normalized.ok) {
@@ -57,7 +57,7 @@ export function POST(request: Request): Promise<Response> {
 
 // Renames a custom category's display label; its slug stays stable.
 export function PATCH(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const body = readObject(await readJson(request));
     const db = getDb();
     const existing = await listCategories(db, ownerId);
@@ -78,7 +78,7 @@ export function PATCH(request: Request): Promise<Response> {
 // Deletes a custom category, moving its thoughts to `into` (built-in or custom)
 // or to 'inbox' (Unsorted) when `into` is omitted.
 export function DELETE(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const body = readObject(await readJson(request));
     const db = getDb();
     const existing = await listCategories(db, ownerId);

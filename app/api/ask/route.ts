@@ -14,7 +14,7 @@ import { callChat } from '@/lib/clef';
 import { isPrivate } from '@/lib/sounding';
 import { VAULT_PATTERN } from '@/lib/thoughts';
 import { apiError, json } from '../response';
-import { invalidInput, readJson, withTaskUser } from '../tasks/task-route';
+import { invalidInput, readJson, withUser } from '../request';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +31,7 @@ function reply(
 // Answers from the user's own thoughts and saved pages only, with citations.
 // Vault notes never become passages and Vault-looking questions are not sent.
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const body = await readJson(request);
     const raw =
       body && typeof body === 'object' && 'question' in body

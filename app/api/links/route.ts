@@ -2,14 +2,14 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { categories, links } from '@/db/schema';
 import { json } from '../response';
-import { withTaskUser } from '../tasks/task-route';
+import { withUser } from '../request';
 
 export const dynamic = 'force-dynamic';
 
 // What the mind map draws besides the thoughts on the device: the user's
 // accepted and proposed links, and their category labels.
 export function GET(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const db = getDb();
     const [found, custom] = await db.batch([
       db

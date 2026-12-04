@@ -15,7 +15,7 @@ import {
   summaryPrompt,
 } from '@/lib/sources';
 import { apiError, json } from '../response';
-import { invalidInput, readJson, withTaskUser } from '../tasks/task-route';
+import { invalidInput, readJson, withUser } from '../request';
 import { readPage } from './read-page';
 
 export const dynamic = 'force-dynamic';
@@ -53,7 +53,7 @@ function view(row: Row): Source {
 
 // Sources of the user's live, non-Vault thoughts.
 export function GET(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const rows = await getDb()
       .select({ source: sources, kind: thoughts.kind, body: thoughts.body })
       .from(sources)
@@ -121,7 +121,7 @@ async function summarise(
 // Reads the link in one of the user's synced thoughts. The thought is loaded
 // from D1, so the client cannot pick the URL or bypass the Vault check.
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const body = await readJson(request);
     const thoughtId =
       body && typeof body === 'object' && 'thoughtId' in body

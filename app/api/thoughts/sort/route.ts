@@ -27,9 +27,9 @@ import { apiError, json } from '../../response';
 import {
   invalidInput,
   readJson,
-  TaskRequestError,
-  withTaskUser,
-} from '../../tasks/task-route';
+  RequestError,
+  withUser,
+} from '../../request';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,7 +90,7 @@ function readThoughts(payload: unknown): Thought[] {
 }
 
 function upstreamFailed(): never {
-  throw new TaskRequestError(
+  throw new RequestError(
     502,
     'ollama_failed',
     'The thoughts could not be sorted.',
@@ -180,7 +180,7 @@ async function sortWithClef(
 }
 
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const thoughts = readThoughts(await readJson(request, 131_072));
     const remote = thoughts.filter(
       (thought) => !VAULT_PATTERN.test(thought.body),

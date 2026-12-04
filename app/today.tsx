@@ -4,7 +4,6 @@ import Link from 'next/link';
 import {
   ArrowUpIcon,
   CheckIcon,
-  ListChecksIcon,
   LockIcon,
   LogOutIcon,
   TagsIcon,
@@ -520,13 +519,6 @@ export function Today({
             <WaypointsIcon size={16} strokeWidth={1.5} />
           </Link>
           {displayName && <Ask />}
-          <Link
-            className="aloft-icon aloft-glass"
-            href="/tasks"
-            aria-label="Tasks"
-          >
-            <ListChecksIcon size={16} strokeWidth={1.5} />
-          </Link>
           {displayName ? (
             <a
               className="aloft-icon aloft-glass"

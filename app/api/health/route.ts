@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { tasks } from '@/db/schema';
+import { thoughts } from '@/db/schema';
 import { apiError, json } from '../response';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export async function GET(): Promise<Response> {
   try {
     await getDb()
       .select({ ready: sql`1` })
-      .from(tasks)
+      .from(thoughts)
       .limit(0);
     return json({ status: 'ok' });
   } catch (error) {
@@ -20,7 +20,7 @@ export async function GET(): Promise<Response> {
     return apiError(
       503,
       'database_unavailable',
-      'The task database is unavailable.',
+      'The database is unavailable.',
     );
   }
 }

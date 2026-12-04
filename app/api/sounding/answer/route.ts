@@ -4,7 +4,7 @@ import { deferrals, links } from '@/db/schema';
 import { QUESTION_KEY } from '@/lib/sounding';
 import { isIsoTimestamp } from '@/lib/thoughts';
 import { noContent } from '../../response';
-import { invalidInput, readJson, withTaskUser } from '../../tasks/task-route';
+import { invalidInput, readJson, withUser } from '../../request';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // link: accept or reject a proposed link. defer: "Later" until a time.
 // reset: bring a stale question back.
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const body = await readJson(request);
     if (body === null || typeof body !== 'object' || Array.isArray(body))
       invalidInput('Send a JSON object with an action.');

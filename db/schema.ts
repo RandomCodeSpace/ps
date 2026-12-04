@@ -9,9 +9,13 @@ import {
   uniqueIndex,
   text,
 } from 'drizzle-orm/sqlite-core';
-import { TASK_PRIORITIES, TASK_STATUSES } from '../lib/tasks';
 import { LINK_STATUSES } from '../lib/sounding';
 import { SOURCE_STATUSES } from '../lib/sources';
+
+// The old Task Workspace table. The app no longer uses it; it stays defined so
+// drizzle-kit does not generate a migration that drops its rows.
+const TASK_STATUSES = ['pending', 'completed'] as const;
+const TASK_PRIORITIES = ['low', 'medium', 'high'] as const;
 
 export const tasks = sqliteTable(
   'tasks',
@@ -63,10 +67,7 @@ export const thoughts = sqliteTable(
     syncedAt: text('synced_at').notNull(),
   },
   (thought) => [
-    index('thoughts_owner_synced_at_idx').on(
-      thought.ownerId,
-      thought.syncedAt,
-    ),
+    index('thoughts_owner_synced_at_idx').on(thought.ownerId, thought.syncedAt),
   ],
 );
 

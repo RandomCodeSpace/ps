@@ -16,7 +16,7 @@ import {
 } from '@/lib/sounding';
 import type { Category } from '@/lib/thoughts';
 import { json } from '../response';
-import { withTaskUser } from '../tasks/task-route';
+import { withUser } from '../request';
 
 export const dynamic = 'force-dynamic';
 
@@ -130,7 +130,7 @@ async function proposeLinks(db: Db, ownerId: string, apiKey: string) {
 }
 
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const db = getDb();
     const apiKey = env.OLLAMA_API_KEY;
     let clef: 'ok' | 'skipped' | 'failed' = 'skipped';

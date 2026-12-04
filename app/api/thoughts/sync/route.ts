@@ -10,7 +10,7 @@ import {
   type Thought,
 } from '@/lib/thoughts';
 import { apiError, json } from '../../response';
-import { invalidInput, readJson, withTaskUser } from '../../tasks/task-route';
+import { invalidInput, readJson, withUser } from '../../request';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +32,7 @@ const thoughtFields = {
 // Pushes local changes (last write wins on the client's updatedAt), then
 // returns every owned row the server touched at or after `since`.
 export function POST(request: Request): Promise<Response> {
-  return withTaskUser(request, async (ownerId) => {
+  return withUser(request, async (ownerId) => {
     const body = await readJson(request, 1_048_576);
     if (body === null || typeof body !== 'object' || Array.isArray(body))
       invalidInput('Send a JSON object with since and changes.');
