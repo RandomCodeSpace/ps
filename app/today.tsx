@@ -7,6 +7,7 @@ import {
   ListChecksIcon,
   LockIcon,
   LogOutIcon,
+  TagsIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -44,6 +45,7 @@ import {
 } from './thought-store';
 import { sortThoughts } from './thought-sort';
 import { kindMeta, pickable } from './kinds';
+import { CategoriesSheet } from './categories-sheet';
 import { NewCategory } from './new-category';
 import { type DueChoice, Sounding } from './sounding';
 import { WorkspaceUpdate } from './workspace-update';
@@ -148,6 +150,7 @@ export function Today({
   });
   const [sounding, setSounding] = useState<Question[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const soundingFetched = useRef(false);
 
   // Once per session: Clef proposes links, then Sounding opens by itself on
@@ -227,6 +230,14 @@ export function Today({
     } catch {
       // Sorting is optional; thoughts stay unsorted and are retried next session.
     }
+  }, []);
+
+  const refreshThoughts = useCallback(async () => {
+    setStatus('syncing');
+    const result = await syncThoughts();
+    setThoughts(await loadThoughts());
+    setStatus(result);
+    return result;
   }, []);
 
   const sync = useCallback(async () => {
@@ -497,6 +508,16 @@ export function Today({
               ? ` · ${pending}`
               : ''}
           </output>
+          {displayName && (
+            <button
+              type="button"
+              className="aloft-icon aloft-glass"
+              onClick={() => setCategoriesOpen(true)}
+              aria-label="Categories"
+            >
+              <TagsIcon size={16} strokeWidth={1.75} />
+            </button>
+          )}
           <Link
             className="aloft-icon aloft-glass"
             href="/tasks"
@@ -798,6 +819,21 @@ export function Today({
           onLater={onLater}
           onReset={onReset}
           onClose={() => setSounding(null)}
+        />
+      )}
+
+      {categoriesOpen && (
+        <CategoriesSheet
+          categories={categories}
+          thoughts={thoughts}
+          onCategoriesChange={setCategories}
+          onCategoryRemoved={(removed, into) => {
+            if (filter === removed) setFilter(into === 'inbox' ? null : into);
+            if (kind === removed) setKind(null);
+          }}
+          onCreateCategory={createCategory}
+          onSync={refreshThoughts}
+          onClose={() => setCategoriesOpen(false)}
         />
       )}
     </div>
