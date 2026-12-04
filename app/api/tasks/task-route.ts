@@ -95,9 +95,10 @@ export async function withTaskUser(
 }
 
 const inputFields = new Set(['title', 'description', 'status', 'priority']);
-const maxBodyBytes = 16_384;
-
-async function readJson(request: Request): Promise<unknown> {
+export async function readJson(
+  request: Request,
+  maxBodyBytes = 16_384,
+): Promise<unknown> {
   const contentType = request.headers
     .get('Content-Type')
     ?.split(';')[0]

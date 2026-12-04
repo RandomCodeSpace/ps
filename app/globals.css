@@ -355,3 +355,494 @@ body {
     font-size: 1rem;
   }
 }
+
+/* Aloft · Today. Glass over static ambient colour; live blur only on the composer. */
+.aloft {
+  --ink: #121824;
+  --ink2: #5e6878;
+  --ink3: #9aa3b2;
+  --base: #eef2f7;
+  --glass: rgb(255 255 255 / 0.62);
+  --glass-edge: rgb(255 255 255 / 0.9);
+  --line: rgb(18 24 36 / 0.07);
+  --soft: rgb(18 24 36 / 0.06);
+  --primary-ink: #121824;
+  --on-primary: #ffffff;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --display: 'General Sans', var(--font-geist-sans), system-ui, sans-serif;
+  --mono: var(--font-geist-mono), ui-monospace, monospace;
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: var(--workspace-standalone-height, 100dvh);
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--base);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .aloft {
+    --ink: #f2f4f8;
+    --ink2: #9aa3b5;
+    --ink3: #6e768a;
+    --base: #05080f;
+    --glass: linear-gradient(180deg, rgb(255 255 255 / 0.085), rgb(255 255 255 / 0.035));
+    --glass-edge: rgb(255 255 255 / 0.09);
+    --line: rgb(255 255 255 / 0.07);
+    --soft: rgb(255 255 255 / 0.07);
+    --primary-ink: #f2f4f8;
+    --on-primary: #05080f;
+  }
+}
+
+@media (display-mode: standalone) and (pointer: coarse) {
+  .aloft {
+    height: var(--workspace-standalone-height, max(100vh, 100dvh));
+  }
+}
+
+.aloft-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vmax 50vmax at 92% 0%, rgb(180 163 233 / 0.5), transparent 70%),
+    radial-gradient(55vmax 45vmax at 0% 22%, rgb(140 208 241 / 0.45), transparent 70%),
+    radial-gradient(70vmax 55vmax at 75% 65%, rgb(254 216 194 / 0.5), transparent 70%),
+    radial-gradient(60vmax 45vmax at 5% 100%, rgb(180 163 233 / 0.3), transparent 70%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .aloft-ambient {
+    background:
+      radial-gradient(70vmax 55vmax at 50% 20%, rgb(31 62 134 / 0.55), transparent 70%),
+      radial-gradient(60vmax 50vmax at 0% 100%, rgb(96 26 102 / 0.32), transparent 70%),
+      radial-gradient(50vmax 45vmax at 100% 80%, rgb(143 155 235 / 0.16), transparent 70%);
+  }
+}
+
+.aloft-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding:
+    calc(var(--workspace-safe-top) + 0.75rem)
+    calc(var(--workspace-safe-right) + 1rem)
+    1.5rem
+    calc(var(--workspace-safe-left) + 1rem);
+}
+
+.aloft-scroll > *,
+.aloft-composer {
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.aloft-mono {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.aloft-muted { color: var(--ink2); }
+.aloft-sp { flex: 1; }
+
+.aloft-glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 12px 30px -16px rgb(30 45 90 / 0.22);
+}
+
+.aloft-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.aloft-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+.aloft-chip,
+.aloft-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink2);
+  white-space: nowrap;
+}
+
+.aloft-status { font-size: 0.625rem; }
+
+.aloft-status i {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: #e8584f;
+}
+
+.aloft-status i[data-state='synced'] { background: #3fb67c; }
+.aloft-status i[data-state='syncing'] { background: #8f9beb; }
+
+.aloft-alert {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: rgb(232 88 79 / 0.12);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.aloft-hello { margin-top: 1.25rem; }
+
+.aloft-hello h1 {
+  margin: 0;
+  font: 500 1.75rem/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.aloft-metric {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.875rem;
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.aloft-metric b {
+  font: 500 4.25rem/0.9 var(--display);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.aloft-metric em,
+.aloft-time em {
+  font-style: normal;
+  color: var(--ink3);
+}
+
+.aloft-metric > span {
+  min-width: 0;
+  padding-bottom: 0.4rem;
+  font-size: 0.625rem;
+  line-height: 1.7;
+}
+
+.aloft-clip {
+  display: inline-block;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.aloft-fan {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding: 0.5rem 0.25rem 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.aloft-fan button {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 5rem;
+  padding: 0.5rem 1.375rem 0.5rem 0.625rem;
+  border-radius: 0.875rem;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 8px 18px -10px rgb(30 45 90 / 0.35);
+  color: var(--ink);
+  font: 600 0.75rem var(--font-geist-sans), system-ui;
+  text-align: left;
+  scroll-snap-align: start;
+  rotate: var(--r);
+  transition: rotate 320ms var(--ease), translate 320ms var(--ease);
+}
+
+.aloft-fan button > span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.aloft-fan button small { color: var(--ink2); font-size: 0.625rem; }
+
+.aloft-fan button i,
+.aloft-kinds button i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--k);
+}
+
+.aloft-fan button i { position: absolute; top: 0.55rem; right: 0.55rem; }
+
+.aloft-fan button[aria-pressed='true'] {
+  rotate: 0deg;
+  translate: 0 -0.25rem;
+  outline: 1.5px solid var(--primary-ink);
+}
+
+.aloft-card {
+  margin-top: 0.875rem;
+  padding: 0.875rem 1rem 0.25rem;
+  border-radius: 1.5rem;
+}
+
+.aloft-card h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 0.25rem;
+}
+
+.aloft-card h2 button {
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+}
+
+.aloft-card ul { margin: 0; padding: 0; list-style: none; }
+
+.aloft-row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.625rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.aloft-row:first-child { border-top: 0; }
+
+.aloft-time {
+  padding-top: 0.15rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.aloft-row p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.aloft-row small {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  color: var(--ink2);
+  font-size: 0.75rem;
+}
+
+.aloft-row small i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+}
+
+.aloft-row[data-done='true'] p { color: var(--ink3); text-decoration: line-through; }
+
+.aloft-check,
+.aloft-del {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  color: var(--ink2);
+  font: 500 0.75rem var(--font-geist-sans), system-ui;
+  transition: background 200ms var(--ease), color 200ms var(--ease);
+}
+
+.aloft-check { border: 1.5px solid var(--line); color: var(--ink); }
+.aloft-del[data-armed='true'] { padding: 0 0.75rem; background: #e8584f; color: #fff; }
+
+.aloft-empty {
+  margin: 0.5rem 0 1rem;
+  color: var(--ink2);
+  font-size: 0.875rem;
+}
+
+.aloft-enter { animation: aloft-in 320ms var(--ease) both; }
+
+@keyframes aloft-in {
+  from { transform: translateY(6px); opacity: 0.4; }
+}
+
+.aloft-composer {
+  display: grid;
+  gap: 0.5rem;
+  padding:
+    0.5rem
+    calc(var(--workspace-safe-right) + 0.875rem)
+    max(0.875rem, var(--workspace-safe-bottom))
+    calc(var(--workspace-safe-left) + 0.875rem);
+}
+
+.aloft-kinds {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  animation: aloft-in 200ms var(--ease) both;
+}
+
+.aloft-composer:not(:focus-within) .aloft-kinds[data-show='false'] {
+  display: none;
+}
+
+.aloft-kinds button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  color: var(--ink);
+  font: 500 0.8125rem var(--font-geist-sans), system-ui;
+}
+
+.aloft-kinds button[aria-pressed='true'] {
+  background: var(--primary-ink);
+  border-color: var(--primary-ink);
+  color: var(--on-primary);
+}
+
+.aloft-due,
+.aloft-vault {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0.5rem;
+  font-size: 0.6875rem;
+}
+
+.aloft-vault { color: #c2610f; }
+
+.aloft-due input {
+  flex: 1;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.aloft-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.375rem 0.375rem 0.375rem 1rem;
+  border-radius: 1.75rem;
+  background: rgb(255 255 255 / 0.7);
+  border: 1px solid rgb(255 255 255 / 0.95);
+  box-shadow: inset 0 1px 0 #fff, 0 12px 28px -14px rgb(30 45 90 / 0.35);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  .aloft-bar {
+    background: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.12);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  }
+  .aloft-vault { color: #fdac62; }
+}
+
+.aloft-bar textarea {
+  flex: 1;
+  min-height: 2.75rem;
+  max-height: 10rem;
+  padding: 0.65rem 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 1rem/1.4 var(--font-geist-sans), system-ui;
+}
+
+.aloft-bar textarea::placeholder { color: var(--ink3); }
+
+.aloft-orb {
+  border-radius: 999px;
+  background: radial-gradient(circle at 34% 28%, #fff 0, #d9d3f6 10%, #8f9beb 34%, #1f3e86 72%, #031a51 100%);
+  box-shadow: inset 0 -6px 12px rgb(3 26 81 / 0.5), 0 6px 16px -6px rgb(31 62 134 / 0.6);
+}
+
+.aloft-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: #fff;
+  transition: opacity 200ms var(--ease), scale 200ms var(--ease);
+}
+
+.aloft-send:disabled { opacity: 0.45; }
+.aloft-send:not(:disabled):active { scale: 0.94; }
+
+.aloft-signin {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.aloft-signin h1 { margin: 0.5rem 0 0; font: 500 2.25rem var(--display); letter-spacing: -0.02em; }
+.aloft-signin p { margin: 0; color: var(--ink2); }
+.aloft-orb-lg { width: 5rem; height: 5rem; }
+
+.aloft-primary {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  background: var(--primary-ink);
+  color: var(--on-primary);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aloft *,
+  .aloft *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

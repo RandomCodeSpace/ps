@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import {
+  ChevronLeftIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   ClipboardListIcon,
@@ -63,6 +65,7 @@ import {
 } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import { OllamaTest } from './ollama-test';
+import { useStandaloneHeight } from './standalone-height';
 import { WorkspaceUpdate } from './workspace-update';
 
 const statusNames = { pending: 'Pending', completed: 'Completed' };
@@ -202,6 +205,13 @@ function WorkspaceHeader({
     <header className="workspace-header border-b bg-card">
       <div className="workspace-width flex h-14 items-center justify-between gap-2 sm:h-16 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <Link
+            href="/"
+            aria-label="Back to Today"
+            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground"
+          >
+            <ChevronLeftIcon aria-hidden="true" className="size-5" />
+          </Link>
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
             <ListChecksIcon aria-hidden="true" className="size-5" />
           </span>
@@ -309,77 +319,7 @@ export function TaskWorkspace(props: WorkspaceProps) {
   const [ollamaOpen, setOllamaOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    const shell = shellRef.current;
-    if (!shell) return;
-
-    const syncStandaloneHeight = () => {
-      const coarse = window.matchMedia('(pointer: coarse)').matches;
-      const standalone =
-        (window.matchMedia('(display-mode: standalone)').matches && coarse) ||
-        Boolean(
-          (window.navigator as Navigator & { standalone?: boolean }).standalone,
-        );
-      if (!standalone) {
-        root.style.removeProperty('--workspace-standalone-height');
-        return;
-      }
-
-      const viewport = window.visualViewport;
-      if (viewport && viewport.scale !== 1) return;
-      if (viewport && viewport.height < shell.clientHeight - 100) return;
-
-      root.style.removeProperty('--workspace-standalone-height');
-      const measuredHeight = shell.clientHeight;
-      const measuredWidth = shell.clientWidth;
-
-      const portrait = window.matchMedia('(orientation: portrait)').matches;
-      const screenLong = Math.max(window.screen.width, window.screen.height);
-      const screenShort = Math.min(window.screen.width, window.screen.height);
-      const expectedWidth = portrait ? screenShort : screenLong;
-      const expectedHeight = portrait ? screenLong : screenShort;
-      const gap = expectedHeight - measuredHeight;
-
-      const styles = getComputedStyle(shell);
-      const topInset =
-        Number.parseFloat(styles.getPropertyValue('--workspace-safe-top')) || 0;
-      const bottomInset =
-        Number.parseFloat(styles.getPropertyValue('--workspace-safe-bottom')) ||
-        0;
-
-      // Some iOS Home Screen web apps under-report CSS viewport height by a
-      // safe-area inset even though the WebView spans the full physical screen.
-      const matchesInsetShortfall =
-        gap > 0 &&
-        ((topInset > 0 && Math.abs(gap - topInset) < 2) ||
-          (bottomInset > 0 && Math.abs(gap - bottomInset) < 2) ||
-          (topInset > 0 &&
-            bottomInset > 0 &&
-            Math.abs(gap - (topInset + bottomInset)) < 2));
-
-      if (
-        Math.abs(expectedWidth - measuredWidth) < 2 &&
-        matchesInsetShortfall
-      ) {
-        root.style.setProperty(
-          '--workspace-standalone-height',
-          `${expectedHeight}px`,
-        );
-      }
-    };
-
-    syncStandaloneHeight();
-    window.addEventListener('resize', syncStandaloneHeight);
-    window.addEventListener('pageshow', syncStandaloneHeight);
-    window.addEventListener('orientationchange', syncStandaloneHeight);
-    return () => {
-      window.removeEventListener('resize', syncStandaloneHeight);
-      window.removeEventListener('pageshow', syncStandaloneHeight);
-      window.removeEventListener('orientationchange', syncStandaloneHeight);
-      root.style.removeProperty('--workspace-standalone-height');
-    };
-  }, []);
+  useStandaloneHeight(shellRef);
 
   return (
     <div ref={shellRef} className="workspace-shell">
