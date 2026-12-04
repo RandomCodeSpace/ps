@@ -1,0 +1,75 @@
+name: Aloft deploy signal
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: aloft-deploy-signal
+  cancel-in-progress: true
+
+jobs:
+  notify:
+    if: github.repository == 'RandomCodeSpace/ps' && github.ref == 'refs/heads/main' && github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      ALOFT_SIGNAL_RESEND_KEY: ${{ secrets.ALOFT_SIGNAL_RESEND_KEY }}
+      ALOFT_SIGNAL_FROM: ${{ vars.ALOFT_SIGNAL_FROM }}
+      ALOFT_SIGNAL_TO: ${{ secrets.ALOFT_SIGNAL_TO }}
+    steps:
+      - name: Notify the deployment monitor
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          from urllib.error import HTTPError, URLError
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+          sha = os.environ.get("GITHUB_SHA", "")
+          run_id = os.environ.get("GITHUB_RUN_ID", "")
+          if not re.fullmatch(r"[0-9a-f]{40}", sha) or not run_id.isdecimal():
+              sys.exit("Invalid GitHub run metadata.")
+
+          names = ("ALOFT_SIGNAL_RESEND_KEY", "ALOFT_SIGNAL_FROM", "ALOFT_SIGNAL_TO")
+          config = {name: os.environ.get(name, "").strip() for name in names}
+          if not all(config.values()):
+              sys.exit("Aloft relay is not configured. Set the workflow's sender, recipient, and sending key.")
+          for name in names[1:]:
+              if not re.fullmatch(r"[^\s,@<>;]+@[^\s,@<>;]+\.[^\s,@<>;]+", config[name]):
+                  sys.exit("Configure one plain email address for the sender and one for the recipient.")
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          request = Request(
+              "https://api.resend.com/emails",
+              method="POST",
+              headers={
+                  "Authorization": "Bearer " + config[names[0]],
+                  "Content-Type": "application/json",
+                  "Idempotency-Key": "aloft-deploy-signal/" + run_id,
+              },
+              data=json.dumps({
+                  "from": config[names[1]],
+                  "to": [config[names[2]]],
+                  "subject": "Aloft deploy signal: RandomCodeSpace/ps main " + sha,
+                  "text": "GitHub Actions run: https://github.com/RandomCodeSpace/ps/actions/runs/" + run_id,
+              }).encode("utf-8"),
+          )
+          try:
+              with build_opener(NoRedirect).open(request, timeout=20) as response:
+                  if not 200 <= response.status < 300:
+                      sys.exit("Email relay did not accept the signal.")
+          except HTTPError as error:
+              sys.exit(f"Email relay rejected the request (HTTP {error.code}).")
+          except (URLError, TimeoutError):
+              sys.exit("Could not reach the email relay; polling remains the fallback.")
+          print("Email relay accepted the deploy signal.")
+          PY
