@@ -52,7 +52,7 @@ export async function saveThought(thought: LocalThought): Promise<void> {
   await committed(tx);
 }
 
-export async function clearLocalThoughts(): Promise<void> {
+async function clearAll(): Promise<void> {
   const tx = (await openDb()).transaction(['thoughts', 'meta'], 'readwrite');
   tx.objectStore('thoughts').clear();
   tx.objectStore('meta').clear();
@@ -114,7 +114,7 @@ async function runSync(): Promise<SyncStatus> {
     // Another account signed in on this device: drop the previous account's
     // local copy (its synced data is safe on the server) and start fresh.
     if (response.status === 409) {
-      await clearLocalThoughts();
+      await clearAll();
       continue;
     }
     if (!response.ok) return 'error';
@@ -128,8 +128,18 @@ async function runSync(): Promise<SyncStatus> {
 }
 
 let running: Promise<SyncStatus> | undefined;
+let signingOut = false;
+
+// For sign-out: blocks new syncs and lets an in-flight one finish first, so it
+// cannot write the account's data back after the wipe.
+export async function clearLocalThoughts(): Promise<void> {
+  signingOut = true;
+  await running;
+  await clearAll();
+}
 
 export function syncThoughts(): Promise<SyncStatus> {
+  if (signingOut) return Promise.resolve('signed-out');
   running ??= runSync()
     .catch(() => 'error' as const)
     .finally(() => (running = undefined));
