@@ -11,7 +11,8 @@ import {
   NEW_OPTION,
   readSortAnswer,
   readSuggestions,
-  SORT_CONFIDENCE,
+  limitNewSuggestions,
+  NEW_CATEGORY_CONFIDENCE,
   sortCriteria,
   suggestionPrompt,
 } from '@/lib/clef';
@@ -96,8 +97,6 @@ function upstreamFailed(): never {
   );
 }
 
-type Suggestion = { slug: string; label: string };
-
 // deepseek names categories (new ones included), then Clef chooses among the
 // existing categories plus those names. A chosen new name becomes a category.
 async function sortWithClef(
@@ -121,10 +120,12 @@ async function sortWithClef(
   }
 
   const reserved = new Set([...Object.keys(base), ...RESERVED_SLUGS]);
-  const fresh: Suggestion[][] = thoughts.map((_, i) =>
-    (suggested[i] ?? [])
-      .map((label) => ({ slug: categorySlug(label), label }))
-      .filter((s) => !reserved.has(s.slug)),
+  const fresh = limitNewSuggestions(
+    thoughts.map((_, i) =>
+      (suggested[i] ?? [])
+        .map((label) => ({ slug: categorySlug(label), label }))
+        .filter((s) => !reserved.has(s.slug)),
+    ),
   );
   const criteria = fresh.map((list) => ({
     ...base,
@@ -165,7 +166,7 @@ async function sortWithClef(
       return { id: thought.id, ...best, source: 'clef' };
     const pick = fresh[i]?.[Number(best.kind.slice(NEW_OPTION.length))];
     // A new category is only created when Clef is confident enough to use it.
-    if (!pick || best.confidence < SORT_CONFIDENCE)
+    if (!pick || best.confidence < NEW_CATEGORY_CONFIDENCE)
       return { id: thought.id, kind: 'inbox', confidence: 0, source: 'clef' };
     created.set(pick.slug, pick);
     return {

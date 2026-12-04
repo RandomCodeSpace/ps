@@ -7,9 +7,32 @@ import {
   type ThoughtKind,
 } from './thoughts.ts';
 
-// Top-option probability needed before a thought is re-kinded, or a
-// suggested category is created.
+// Top-option probability needed before a thought is put in a category.
 export const SORT_CONFIDENCE = 0.6;
+// Stricter bar for creating a category the model suggested.
+export const NEW_CATEGORY_CONFIDENCE = 0.7;
+// At most this many new category names are offered per sorting run.
+export const MAX_NEW_CATEGORIES = 3;
+
+type Suggestion = { slug: string; label: string };
+
+// Keeps only the MAX_NEW_CATEGORIES names suggested for the most notes
+// (ties: first seen), so one run cannot spray new categories.
+export function limitNewSuggestions(
+  perNote: Suggestion[][],
+  max = MAX_NEW_CATEGORIES,
+): Suggestion[][] {
+  const votes = new Map<string, number>();
+  for (const list of perNote)
+    for (const s of list) votes.set(s.slug, (votes.get(s.slug) ?? 0) + 1);
+  const keep = new Set(
+    [...votes.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, max)
+      .map(([slug]) => slug),
+  );
+  return perNote.map((list) => list.filter((s) => keep.has(s.slug)));
+}
 // Option ids for suggested new categories; `_` never starts a real slug.
 export const NEW_OPTION = '_new';
 
