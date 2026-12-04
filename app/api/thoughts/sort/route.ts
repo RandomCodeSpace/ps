@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import type { SortResult } from '@/app/thought-sort';
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db';
+import { addCategories } from '@/db/categories';
 import { categories } from '@/db/schema';
 import {
   callChat,
@@ -203,14 +204,14 @@ export function POST(request: Request): Promise<Response> {
       const outcome = await sortWithClef(remote, key, custom);
       sorted = outcome.results;
       if (outcome.created.length > 0) {
-        const now = new Date().toISOString();
-        await db
-          .insert(categories)
-          .values(
-            outcome.created.map((c) => ({ ...c, ownerId, createdAt: now })),
-          )
-          .onConflictDoNothing();
-        custom = [...custom, ...outcome.created];
+        custom = await addCategories(db, ownerId, outcome.created);
+        // Over the category cap: those thoughts stay unsorted instead.
+        const exists = new Set(custom.map((c) => c.slug));
+        sorted = sorted.map((r) =>
+          outcome.created.some((c) => c.slug === r.kind) && !exists.has(r.kind)
+            ? { ...r, kind: 'inbox', confidence: 0 }
+            : r,
+        );
       }
     }
 
