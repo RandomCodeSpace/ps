@@ -48,6 +48,7 @@ import { sortThoughts } from './thought-sort';
 import { kindMeta, pickable } from './kinds';
 import { CategoriesSheet } from './categories-sheet';
 import { NewCategory } from './new-category';
+import { registerServiceWorker } from './service-worker';
 import { type DueChoice, Sounding } from './sounding';
 import { WorkspaceUpdate } from './workspace-update';
 import { Ask } from './ask';
@@ -269,6 +270,8 @@ export function Today({
     viewport.addEventListener('resize', update);
     return () => viewport.removeEventListener('resize', update);
   }, []);
+
+  useEffect(() => void registerServiceWorker(version), [version]);
 
   useEffect(() => {
     void navigator.storage?.persist?.();

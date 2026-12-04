@@ -5,6 +5,7 @@ import {
   type SyncResponse,
   type Thought,
 } from '@/lib/thoughts';
+import { clearServiceWorkerCaches } from './service-worker';
 
 export type { LocalThought };
 
@@ -136,6 +137,7 @@ export async function clearLocalThoughts(): Promise<void> {
   signingOut = true;
   await running;
   await clearAll();
+  await clearServiceWorkerCaches().catch(() => undefined);
 }
 
 export function syncThoughts(): Promise<SyncStatus> {
