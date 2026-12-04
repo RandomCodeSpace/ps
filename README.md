@@ -17,6 +17,8 @@ pnpm test
 pnpm build
 ```
 
+Run `pnpm test:routes` to build the Worker and exercise the real API route handlers against a fresh, throwaway local D1 database with all `drizzle/*.sql` migrations applied (without touching `.wrangler/state`).
+
 Apply each pending `drizzle/*.sql` migration in filename order to the local database. Replace the last argument with the migration filename and apply each file once.
 
 ```sh
