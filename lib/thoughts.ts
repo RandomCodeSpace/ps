@@ -27,12 +27,29 @@ export type Thought = {
 
 export type LocalThought = Thought & { dirty: boolean };
 
-export type SyncRequest = { since: string | null; changes: Thought[] };
+export type SyncRequest = {
+  since: string | null;
+  owner: string | null;
+  changes: Thought[];
+};
 export type SyncResponse = {
   thoughts: Thought[];
   cursor: string | null;
+  owner: string;
   more: boolean;
 };
+
+// Opaque per-account tag the device keeps, so local data from one account is
+// never pushed into another. The raw user id never reaches the client.
+export async function ownerTag(userId: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`aloft-owner:${userId}`),
+  );
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 // On-device finance check: matching notes go to the Vault and never reach an AI model.
 export const VAULT_PATTERN =

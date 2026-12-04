@@ -4,6 +4,7 @@ import { readSortAnswer } from '../lib/clef.ts';
 import {
   type LocalThought,
   mergeThought,
+  ownerTag,
   parseThought,
   type Thought,
   VAULT_PATTERN,
@@ -171,5 +172,15 @@ describe('readSortAnswer (Clef response)', () => {
     assert.equal(readSortAnswer(clef, 't9'), null);
     assert.equal(readSortAnswer('nope', 't0'), null);
     assert.equal(readSortAnswer(null, 't0'), null);
+  });
+});
+
+describe('ownerTag', () => {
+  test('is stable per account, distinct across accounts, and hides the id', async () => {
+    const a = await ownerTag('user-a');
+    assert.equal(a, await ownerTag('user-a'));
+    assert.notEqual(a, await ownerTag('user-b'));
+    assert.match(a, /^[0-9a-f]{64}$/);
+    assert.ok(!a.includes('user-a'));
   });
 });

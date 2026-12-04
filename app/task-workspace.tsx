@@ -66,6 +66,7 @@ import {
 import { cn } from '@/lib/utils';
 import { OllamaTest } from './ollama-test';
 import { useStandaloneHeight } from './standalone-height';
+import { clearLocalThoughts } from './thought-store';
 import { WorkspaceUpdate } from './workspace-update';
 
 const statusNames = { pending: 'Pending', completed: 'Completed' };
@@ -143,6 +144,21 @@ function errorMessage(error: unknown) {
   return error instanceof RequestError
     ? error.message
     : 'Could not reach the server. Please try again.';
+}
+
+let localCleared = false;
+
+// Wipes this device's Aloft copy, then follows the sign-out link as normal.
+function clearThenSignOut(event: MouseEvent<HTMLAnchorElement>) {
+  if (localCleared) return;
+  event.preventDefault();
+  const link = event.currentTarget;
+  void clearLocalThoughts()
+    .catch(() => undefined)
+    .finally(() => {
+      localCleared = true;
+      link.click();
+    });
 }
 
 function WorkspaceHeader({
@@ -250,6 +266,7 @@ function WorkspaceHeader({
               </span>
               <a
                 href={signOutPath}
+                onClick={clearThenSignOut}
                 target="_top"
                 className={cn(
                   buttonVariants({ variant: 'ghost', size: 'icon-lg' }),

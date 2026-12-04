@@ -59,10 +59,10 @@ export async function clearLocalThoughts(): Promise<void> {
   await committed(tx);
 }
 
-async function getCursor(): Promise<string | null> {
+async function getMeta(key: 'cursor' | 'owner'): Promise<string | null> {
   const db = await openDb();
   const value = await result(
-    db.transaction('meta').objectStore('meta').get('cursor'),
+    db.transaction('meta').objectStore('meta').get(key),
   );
   return typeof value === 'string' ? value : null;
 }
@@ -72,6 +72,7 @@ async function applySync(
   pushed: LocalThought[],
   rows: Thought[],
   cursor: string | null,
+  owner: string,
 ): Promise<void> {
   const tx = (await openDb()).transaction(['thoughts', 'meta'], 'readwrite');
   const store = tx.objectStore('thoughts');
@@ -83,6 +84,7 @@ async function applySync(
     if (next && next !== local) store.put(next);
   }
   if (cursor) tx.objectStore('meta').put(cursor, 'cursor');
+  tx.objectStore('meta').put(owner, 'owner');
   await committed(tx);
 }
 
@@ -100,7 +102,8 @@ async function runSync(): Promise<SyncStatus> {
         headers: { 'Content-Type': 'application/json' },
         redirect: 'error',
         body: JSON.stringify({
-          since: await getCursor(),
+          since: await getMeta('cursor'),
+          owner: await getMeta('owner'),
           changes: dirty.map(({ dirty: _, ...thought }) => thought),
         }),
       });
@@ -108,9 +111,15 @@ async function runSync(): Promise<SyncStatus> {
       return 'offline';
     }
     if (response.status === 401) return 'signed-out';
+    // Another account signed in on this device: drop the previous account's
+    // local copy (its synced data is safe on the server) and start fresh.
+    if (response.status === 409) {
+      await clearLocalThoughts();
+      continue;
+    }
     if (!response.ok) return 'error';
     const data = (await response.json()) as SyncResponse;
-    await applySync(dirty, data.thoughts, data.cursor);
+    await applySync(dirty, data.thoughts, data.cursor, data.owner);
     // Thoughts saved while this round was in flight go in the next round.
     if (!data.more && !(await loadThoughts()).some((t) => t.dirty))
       return 'synced';

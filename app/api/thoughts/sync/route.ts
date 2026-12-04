@@ -3,17 +3,19 @@ import { getDb } from '@/db';
 import { thoughts } from '@/db/schema';
 import {
   isIsoTimestamp,
+  ownerTag,
   parseThought,
   SYNC_BATCH_MAX,
   type SyncResponse,
   type Thought,
 } from '@/lib/thoughts';
-import { json } from '../../response';
+import { apiError, json } from '../../response';
 import { invalidInput, readJson, withTaskUser } from '../../tasks/task-route';
 
 export const dynamic = 'force-dynamic';
 
 const PULL_LIMIT = 500;
+const OWNER = /^[0-9a-f]{64}$/;
 
 const thoughtFields = {
   id: thoughts.id,
@@ -34,11 +36,22 @@ export function POST(request: Request): Promise<Response> {
     const body = await readJson(request, 1_048_576);
     if (body === null || typeof body !== 'object' || Array.isArray(body))
       invalidInput('Send a JSON object with since and changes.');
-    const { since, changes } = body as Record<string, unknown>;
+    const { since, owner, changes } = body as Record<string, unknown>;
     if (since !== null && !isIsoTimestamp(since))
       invalidInput('since must be null or an ISO timestamp.');
+    if (owner !== null && (typeof owner !== 'string' || !OWNER.test(owner)))
+      invalidInput('owner must be null or an owner tag.');
     if (!Array.isArray(changes) || changes.length > SYNC_BATCH_MAX)
       invalidInput(`changes must be an array of at most ${SYNC_BATCH_MAX}.`);
+
+    const tag = await ownerTag(ownerId);
+    // The device holds another account's data: refuse before writing anything.
+    if (owner !== null && owner !== tag)
+      return apiError(
+        409,
+        'owner_mismatch',
+        'This device holds thoughts from another account.',
+      );
 
     const db = getDb();
     const syncedAt = new Date().toISOString();
@@ -81,6 +94,7 @@ export function POST(request: Request): Promise<Response> {
     return json({
       thoughts: rows.map(({ syncedAt: _, ...thought }) => thought),
       cursor: rows.at(-1)?.syncedAt ?? (since as string | null),
+      owner: tag,
       more: rows.length === PULL_LIMIT,
     } satisfies SyncResponse);
   });
