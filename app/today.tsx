@@ -8,6 +8,7 @@ import {
   LockIcon,
   LogOutIcon,
   TagsIcon,
+  WaypointsIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -518,6 +519,13 @@ export function Today({
               <TagsIcon size={16} strokeWidth={1.75} />
             </button>
           )}
+          <Link
+            className="aloft-icon aloft-glass"
+            href="/map"
+            aria-label="Mind map"
+          >
+            <WaypointsIcon size={16} strokeWidth={1.5} />
+          </Link>
           <Link
             className="aloft-icon aloft-glass"
             href="/tasks"

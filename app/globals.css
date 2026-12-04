@@ -1694,3 +1694,321 @@ html:has(.aloft) body {
     transition: none !important;
   }
 }
+
+/* Mind map */
+.mindmap {
+  --mm-pill: rgb(255 255 255 / 0.82);
+  --mm-pill-edge: #ffffff;
+  --mm-shadow: rgb(30 45 90 / 0.1);
+  --mm-tag: rgb(255 255 255 / 0.95);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+@media (prefers-color-scheme: dark) {
+  .mindmap {
+    --mm-pill: rgb(255 255 255 / 0.09);
+    --mm-pill-edge: rgb(255 255 255 / 0.16);
+    --mm-shadow: transparent;
+    --mm-tag: rgb(5 8 15 / 0.85);
+  }
+}
+
+.mindmap-top {
+  grid-area: 1 / 1;
+  z-index: 1;
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: calc(var(--workspace-safe-top) + 0.75rem)
+    calc(var(--workspace-safe-right) + 1rem) 0
+    calc(var(--workspace-safe-left) + 1rem);
+  /* Drags that start on the empty part of the header still reach the map. */
+  pointer-events: none;
+}
+
+.mindmap-top :is(a, button) {
+  pointer-events: auto;
+}
+
+.mindmap-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+}
+
+.mindmap-top h1 {
+  margin: 0.5rem 0 0.25rem;
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.mindmap-top > p {
+  margin: 0;
+  font-size: 0.625rem;
+}
+
+.mindmap-crumb {
+  min-height: 2.75rem;
+  padding-inline: 0.25rem;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--ink);
+}
+
+.mindmap-seg {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  background: var(--soft);
+}
+
+.mindmap-seg button {
+  min-width: 3rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  color: var(--ink2);
+  font-size: 0.625rem;
+}
+
+.mindmap-seg button[aria-pressed='true'] {
+  background: var(--primary-ink);
+  color: var(--on-primary);
+}
+
+/* The map runs under the header, as in a real map. */
+.mindmap-canvas {
+  grid-area: 1 / 1 / -1 / -1;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+.mindmap-canvas [data-node] {
+  cursor: pointer;
+}
+
+.mindmap-pill {
+  fill: var(--mm-pill);
+  stroke: var(--mm-pill-edge);
+}
+
+.mindmap-shadow {
+  fill: var(--mm-shadow);
+}
+
+.mindmap-label {
+  fill: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.mindmap-label-big {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mindmap-count {
+  fill: var(--ink2);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mindmap-you {
+  fill: var(--ink);
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.mindmap-tag {
+  fill: var(--mm-tag);
+}
+
+.mindmap-tag-text {
+  fill: var(--ink);
+  font-size: 8.5px;
+}
+
+.mindmap-flag {
+  fill: #fca3a4;
+  stroke: var(--base);
+  stroke-width: 1.5;
+}
+
+.mindmap-open {
+  color: #e8584f;
+  font-size: 0.625rem;
+}
+
+.mindmap-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(1.25rem, var(--workspace-safe-bottom));
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  font-size: 0.5625rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mindmap-list {
+  grid-area: 2 / 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 1rem calc(var(--workspace-safe-right) + 1rem)
+    max(1.5rem, var(--workspace-safe-bottom))
+    calc(var(--workspace-safe-left) + 1rem);
+}
+
+.mindmap-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mindmap-list > ul > li {
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.mindmap-list h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.mindmap-list h2 i,
+.mindmap-sheet .aloft-chip i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+}
+
+.mindmap-list h2 small {
+  margin-left: auto;
+  font-size: 0.625rem;
+}
+
+.mindmap-list li li {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.25rem 0 0.25rem 1rem;
+}
+
+.mindmap-list li li button {
+  display: -webkit-box;
+  min-height: 2.75rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.mindmap-list small {
+  font-size: 0.75rem;
+}
+
+.mindmap-list p {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+}
+
+.mindmap-list p svg {
+  display: inline;
+  vertical-align: -2px;
+}
+
+.mindmap-sheet {
+  position: absolute;
+  left: calc(var(--workspace-safe-left) + 0.75rem);
+  right: calc(var(--workspace-safe-right) + 0.75rem);
+  bottom: max(0.75rem, var(--workspace-safe-bottom));
+  z-index: 2;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+  max-height: 55%;
+  margin-inline: auto;
+  padding: 0.75rem 1rem 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--glass-edge);
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--base) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 12px 30px -16px rgb(30 45 90 / 0.35);
+}
+
+.mindmap-sheet header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.625rem;
+}
+
+.mindmap-sheet .aloft-chip {
+  font-size: 0.625rem;
+}
+
+.mindmap-sheet p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mindmap-linked {
+  display: grid;
+  gap: 0.125rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.mindmap-linked small {
+  font-size: 0.5625rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mindmap-scene,
+  .mindmap-sheet {
+    animation: mindmap-in 0.35s var(--ease);
+  }
+}
+
+@keyframes mindmap-in {
+  from {
+    opacity: 0;
+  }
+}
