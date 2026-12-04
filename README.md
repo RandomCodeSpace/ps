@@ -13,6 +13,7 @@ Use Node.js 22.13+ and the pinned pnpm version in `package.json`.
 ```sh
 pnpm install --frozen-lockfile
 pnpm typecheck
+pnpm test
 pnpm build
 ```
 
