@@ -207,6 +207,80 @@ describe('POST /api/sounding and POST /api/sounding/answer', () => {
     assert.ok([...statusById.values()].includes('unlikely'));
   });
 
+  test('proposes a pair with no shared word when the chat model names it, never sending Vault notes', async () => {
+    const meaningUser = {
+      userId: 'sounding-meaning-user',
+      email: 'smeaning@example.test',
+    };
+    const shoes = crypto.randomUUID();
+    const dress = crypto.randomUUID();
+    const syncRes = await harness.request('/api/thoughts/sync', {
+      user: meaningUser,
+      body: {
+        since: null,
+        owner: null,
+        changes: [
+          recentThought(shoes, 'Buy shoes for casual Fridays'),
+          recentThought(dress, 'Company dress code rules'),
+          recentThought(crypto.randomUUID(), 'Water the balcony plants'),
+          recentThought(crypto.randomUUID(), 'Shoes dress budget', 'finance'),
+          recentThought(crypto.randomUUID(), 'Shoes credit card statement'),
+        ],
+      },
+    });
+    assert.equal(syncRes.status, 200);
+
+    harness.clearOutbound();
+    harness.setOutbound((call) => {
+      if (call.url === 'https://ollama.com/api/chat') {
+        const prompt =
+          (call.json as { messages: { content: string }[] }).messages[0]
+            ?.content ?? '';
+        if (!prompt.includes('connect short personal notes'))
+          return { body: { message: { content: '{}' } } };
+        const index = (text: string) =>
+          new RegExp(`(t\\d+): [^\\n]*${text}`).exec(prompt)?.[1];
+        const pair = [index('casual Fridays'), index('dress code rules')];
+        return {
+          body: { message: { content: JSON.stringify({ pairs: [pair] }) } },
+        };
+      }
+      assert.equal(call.url, 'https://ollama.com/v1/systemone');
+      const body = call.json as ClefRequest;
+      const answers: Record<string, unknown> = {};
+      for (const key of Object.keys(body.questions)) {
+        const pairText = `${body.state[`${key}a`]} ${body.state[`${key}b`]}`;
+        const yes =
+          pairText.includes('casual Fridays') && pairText.includes('dress code')
+            ? 0.8
+            : 0.3;
+        answers[key] = {
+          type: 'choice',
+          probabilities: { yes, no: 1 - yes },
+        };
+      }
+      return { body: { answers } };
+    });
+
+    const res = await harness.request('/api/sounding', { user: meaningUser });
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as SoundingResponse;
+    assert.equal(data.clef, 'ok');
+    assert.equal(data.links.length, 1);
+    const [aId, bId] = shoes < dress ? [shoes, dress] : [dress, shoes];
+    assert.equal(data.links[0]?.aId, aId);
+    assert.equal(data.links[0]?.bId, bId);
+
+    assert.ok(
+      harness.outboundCalls.some((c) =>
+        c.bodyText.includes('connect short personal notes'),
+      ),
+    );
+    // Finance kind and VAULT_PATTERN notes must NEVER be sent to any model.
+    for (const call of harness.outboundCalls)
+      assert.doesNotMatch(call.bodyText, /budget|credit card/i);
+  });
+
   test('increments deferrals on repeat defer and clears them on reset with user isolation', async () => {
     const key = `kind:${crypto.randomUUID()}`;
     const u1 = '2026-12-05T00:00:00.000Z';

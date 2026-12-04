@@ -60,7 +60,7 @@ export function readGap(text: string, ids: string[]): Gap | null {
 }
 
 // The first {...} in a model reply, or null.
-function readObject(text: string): Record<string, unknown> | null {
+export function readObject(text: string): Record<string, unknown> | null {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start === -1 || end < start) return null;

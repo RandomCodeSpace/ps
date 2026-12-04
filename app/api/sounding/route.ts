@@ -4,6 +4,7 @@ import { getDb } from '@/db';
 import { categories, deferrals, links, thoughts } from '@/db/schema';
 import { callChat, callClef, readChoice } from '@/lib/clef';
 import { gapCandidates, gapPrompt, readGap } from '@/lib/gap';
+import { readRelated, relatedPrompt } from '@/lib/related';
 import {
   candidatePairs,
   type Gap,
@@ -22,6 +23,8 @@ export const dynamic = 'force-dynamic';
 
 const RECENT_DAYS = 60;
 const MAX_THOUGHTS = 60;
+// Pairs sent to Clef per Sounding.
+const MAX_PAIRS = 12;
 
 type Db = ReturnType<typeof getDb>;
 
@@ -84,10 +87,29 @@ async function proposeLinks(db: Db, ownerId: string, apiKey: string) {
       .from(links)
       .where(eq(links.ownerId, ownerId)),
   ]);
-  const pairs = candidatePairs(
-    recent.filter((t) => !isPrivate(t)),
-    new Set(known.map((l) => pairKey(l.aId, l.bId))),
-  );
+  const notes = recent.filter((t) => !isPrivate(t));
+  const judged = new Set(known.map((l) => pairKey(l.aId, l.bId)));
+  // Pairs by meaning first; when the chat model fails, word overlap alone.
+  const related =
+    notes.length < 2
+      ? []
+      : await callChat(apiKey, relatedPrompt(notes, judged)).then(
+          (text) =>
+            readRelated(
+              text,
+              notes.map((t) => t.id),
+              judged,
+            ),
+          () => [],
+        );
+  const pairs = [
+    ...related,
+    ...candidatePairs(
+      notes,
+      new Set([...judged, ...related.map(([a, b]) => pairKey(a, b))]),
+      MAX_PAIRS - related.length,
+    ),
+  ];
   if (pairs.length === 0) return;
 
   const body = new Map(recent.map((t) => [t.id, t.body]));
